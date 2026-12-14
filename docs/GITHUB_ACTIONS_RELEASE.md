@@ -30,16 +30,16 @@ No `REGISTRY_TOKEN` secret is required for GHCR when using `GITHUB_TOKEN` from A
 
 ```bash
 # 1) Bump the single source of truth
-echo 0.1.0 > VERSION
+echo 0.0.2 > VERSION
 make sync-version   # optional but recommended: align deploy/build-vars.json
 
 git add VERSION deploy/build-vars.json bundle/.env.example  # if sync changed them
-git commit -m "chore: release 0.1.0"
+git commit -m "chore: release 0.0.2"
 git push origin HEAD
 
 # 2) Tag and push (with or without leading v — both work)
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.0.2
+git push origin v0.0.2
 ```
 
 The workflow runs on the tag, builds, pushes, and creates the GitHub Release.

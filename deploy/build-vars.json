@@ -1,6 +1,6 @@
 {
   "app_name": "Uptime-Guard",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "bark_key": "",
   "bark_server": "",
   "db_mode": "container",
@@ -51,8 +51,8 @@
   ],
   "APP_IMAGE_NAME": "uptime-guard-app",
   "WEB_IMAGE_NAME": "uptime-guard-web",
-  "UPTIME_GUARD_IMAGE": "ghcr.io/sakura-osa/uptime-guard-app:0.0.1",
-  "UPTIME_GUARD_WEB_IMAGE": "ghcr.io/sakura-osa/uptime-guard-web:0.0.1",
+  "UPTIME_GUARD_IMAGE": "ghcr.io/sakura-osa/uptime-guard-app:0.0.2",
+  "UPTIME_GUARD_WEB_IMAGE": "ghcr.io/sakura-osa/uptime-guard-web:0.0.2",
   "REGISTRY_PROVIDER": "ghcr",
   "REGISTRY_HOST": "ghcr.io",
   "REGISTRY_NAMESPACE": "sakura-osa",
