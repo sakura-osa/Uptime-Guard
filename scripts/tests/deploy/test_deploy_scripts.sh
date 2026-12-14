@@ -109,8 +109,9 @@ has "app image reference is the one built (namespace lower-cased)" "$EX" "UPTIME
 has "web image reference is the one built" "$EX" "UPTIME_GUARD_WEB_IMAGE=ghcr.io/acme/uptime-guard-web:1.2.3"
 has "the rest of the template is rendered too" "$EX" "DATA_MGMT_ADMIN_TOKEN"
 lacks "no unresolved placeholder is left" "$EX" "{{"
+EXPECTED_APP="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["UPTIME_GUARD_IMAGE"])' "$COPY/deploy/build-vars.json")"
 BUNDLE_OUT="$(cd "$COPY" && bash scripts/render-bundle-env.sh 2>&1; grep '^UPTIME_GUARD_IMAGE=' bundle/.env.example)"
-has "without overrides, build-vars decide (the normal 'make bundle-env')" "$BUNDLE_OUT" "UPTIME_GUARD_IMAGE=ghcr.io/example/uptime-guard-app:"
+has "without overrides, build-vars decide (the normal 'make bundle-env')" "$BUNDLE_OUT" "UPTIME_GUARD_IMAGE=${EXPECTED_APP}"
 
 echo "== bundle env: public inputs only, stale detection"
 BR() { (cd "$COPY" && "$@"); }
@@ -132,7 +133,9 @@ eq "a stale bundle example fails --check" "$RC" 1; has "  says what to run" "$OU
 BR bash scripts/render-bundle-env.sh >/dev/null 2>&1
 sed -i 's#^UPTIME_GUARD_IMAGE=.*:#UPTIME_GUARD_IMAGE=ghcr.io/someone-else/uptime-guard-app:#' "$COPY/bundle/.env.example"
 BR bash scripts/render-bundle-env.sh --check >/dev/null 2>&1; eq "another registry/namespace in the example is not stale" "$?" 0
-sed -i 's#^UPTIME_GUARD_IMAGE=\(.*\):.*#UPTIME_GUARD_IMAGE=\1:0.0.1#' "$COPY/bundle/.env.example"
+# Tag must differ from the version in build-vars (VERSION is currently 0.0.1, so
+# rewriting to :0.0.1 would not look stale under --check's tag-only comparison).
+sed -i 's#^UPTIME_GUARD_IMAGE=\(.*\):.*#UPTIME_GUARD_IMAGE=\1:9.9.9-stale#' "$COPY/bundle/.env.example"
 BR bash scripts/render-bundle-env.sh --check >/dev/null 2>&1; eq "an old image tag in the example is stale" "$?" 1
 BR bash scripts/render-bundle-env.sh >/dev/null 2>&1
 sed -i 's/^PG_HOST=localhost$/PG_HOST={{db_host}}/' "$COPY/bundle/.env.template"
