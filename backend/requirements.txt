@@ -33,4 +33,4 @@ alembic>=1.17,<2
 cronsim==2.7
 
 # Redis checker
-redis>=5.0.0
+redis>=8.2.0
