@@ -1,0 +1,1549 @@
+/* input.css */
+@import "tailwindcss" source("../");
+
+@plugin "daisyui" {
+  themes: all;
+  exclude: rootcolor;
+}
+
+/* ==========================================================================
+   Typography
+   One scale, five roles. Every font size in the UI comes from these tokens;
+   `npm run lint:typography` (scripts/check-typography.mjs) fails on anything else.
+
+     text-caption  12 / 16   labels, help text, badges, chart ticks, tooltips.
+                             12px is the smallest size used anywhere.
+     text-body     14 / 20   default text, form controls, tables, lists, menus
+     text-title    16 / 24   section titles, dialog titles
+     text-heading  20 / 28   page title
+     text-metric   24 / 32   KPI numbers
+
+   Tailwind's own scale (text-xs, text-sm, text-lg, text-2xl, ...) is removed on
+   purpose: with `--text-*: initial` those classes no longer exist.
+   Sizes are in rem, so they follow the browser's font-size setting.
+
+   `static`: the variables are always emitted, because plain CSS files outside the
+   Tailwind build (css/components/*.css) use them too.
+   ========================================================================== */
+@theme static {
+  --text-*: initial;
+
+  /* Shared font stacks. Use these tokens in CSS, JavaScript-generated UI and SVG. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans SC", "Noto Sans TC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Noto Sans Mono CJK SC", monospace;
+
+  --text-caption: 0.75rem;
+  /** text-xs */
+  --text-caption--line-height: 1rem;
+
+  --text-body: 0.875rem;
+  /** text-sm */
+  --text-body--line-height: 1.25rem;
+
+  --text-title: 1rem;
+  /* text-base **/
+  --text-title--line-height: 1.5rem;
+
+  --text-heading: 1.25rem;
+  /** text-xl */
+  --text-heading--line-height: 1.75rem;
+
+  --text-metric: 1.5rem;
+  /** text-2xl */
+  --text-metric--line-height: 2rem;
+}
+
+/*
+ * Secondary text colours.
+ *
+ * Fading text with opacity-NN or text-base-content/NN does not reach the 4.5:1
+ * contrast WCAG asks for: across all 35 daisyUI themes and the base-100/200/300
+ * surfaces, 50% passes in 2 of 35 themes and 70% in 29 of 35.
+ *
+ *   text-muted  70%  secondary text; low enough to read as secondary against
+ *                    full base-content, while staying readable on most themes.
+ *                    Prefer size/weight for hierarchy when contrast is tight.
+ *   text-faint  50%  decoration only: separators, arrows, chevrons. Never for
+ *                    information a user needs to read.
+ */
+@utility text-muted {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+@utility text-faint {
+  color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+@layer base {
+
+  /* rem = the user's browser setting; un-classed text is body, not the browser's 16px */
+  html {
+    font-size: 100%;
+  }
+
+  /*
+   * No horizontal overflow on the document. Two things make the obvious `html { overflow-x: ... }` fail:
+   *
+   * 1. Cascade. daisyUI's base layer sets `:root:not(span) { overflow: var(--page-overflow) }` (0,1,1) and is
+   *    emitted after this file, so it beats a plain `html` selector: the old `html { overflow-x: clip }` here was
+   *    never applied; only body's was. `!important` on the one longhand wins without touching overflow-y.
+   * 2. `hidden`, not `clip`. On mobile Chrome an overflowing child widens the LAYOUT viewport even with
+   *    `overflow-x: clip` (the page lays out wider than the screen and its right edge is cut off with no way to
+   *    scroll to it). Measured with an overflowing child at 390 px: clip -> layout viewport 433 px, hidden -> 390.
+   *    The dashboard has no position: sticky outside modals, so the scroll container this creates costs nothing.
+   *
+   * body keeps `clip` (below). Modals still lock the page through daisyUI's --page-overflow (overflow-y).
+   */
+  html:root {
+    overflow-x: hidden !important;
+  }
+
+  /* Non-English UI with a cached dictionary: hidden only until js/i18nPre.js has translated the static markup
+     (synchronous, a few ms; the class is also removed by a 1.5 s timer in <head> in case that script never runs). */
+  html.i18n-pending body {
+    visibility: hidden;
+  }
+
+  /* admin.html: the breadcrumb names the active section. Both labels are static markup (so the i18n layer
+     translates them before first paint); an inline <head> script sets html[data-admin-section]. */
+  html[data-admin-section="settings"] [data-crumb="administration"],
+  html[data-admin-section="administration"] [data-crumb="settings"] {
+    display: none;
+  }
+
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  /* Simplified / Traditional Chinese: prefer Microsoft YaHei when available. */
+  :lang(zh-CN),
+  :lang(zh-Hans) {
+    font-family:
+      /* typography-ok: per-language CJK stack */
+      "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB",
+      "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  :lang(zh-TW),
+  :lang(zh-Hant),
+  :lang(zh-HK),
+  :lang(zh-MO) {
+    font-family:
+      /* typography-ok: per-language CJK stack */
+      "Microsoft JhengHei", "微軟正黑體", "Microsoft YaHei", "微软雅黑",
+      "PingFang TC", "Hiragino Sans CNS", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  :lang(zh) {
+    font-family:
+      /* typography-ok: per-language CJK stack */
+      "Microsoft YaHei", "微软雅黑", "Microsoft JhengHei", "微軟正黑體",
+      "PingFang SC", "Noto Sans SC", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+/*
+ * daisyUI size modifiers carry their own font sizes (10/11/12px). Pin them to the
+ * scale; control heights are untouched.
+ *   buttons                xs / sm -> caption 12  (default size stays body 14)
+ *   input/select/textarea  all     -> body 14     (text entry is never smaller)
+ *   badges                 xs / sm -> caption 12
+ *   tables                 xs / sm -> body 14
+ *
+ * This has to sit directly in `@layer utilities`: daisyUI emits its components in
+ * sub-layers of `utilities`, and a rule in the (lower) `components` layer would
+ * silently lose to them.
+ */
+@layer utilities {
+
+  .btn-xs,
+  .btn-sm {
+    --fontsize: var(--text-caption);
+  }
+
+  .input-xs,
+  .input-sm,
+  .select-xs,
+  .select-sm,
+  .textarea-xs,
+  .textarea-sm {
+    --font-size-min: var(--text-body);
+  }
+
+  .badge-xs,
+  .badge-sm {
+    font-size: var(--text-caption);
+  }
+
+  .table-xs,
+  .table-sm,
+  .table-xs :not(thead, tfoot) tr,
+  .table-sm :not(thead, tfoot) tr {
+    font-size: var(--text-body);
+  }
+
+  /*
+   * Text that daisyUI fades on its own: table headers, stat captions, menu titles
+   * (40-60%) and placeholders (50%). Same secondary colour as text-muted (70%).
+   * Placeholders get 80% so they still read as a hint next to typed text (100%).
+   */
+  .table :where(thead, tfoot),
+  .stat-title,
+  .stat-desc,
+  .menu-title {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  .input input::placeholder,
+  .select select::placeholder,
+  .textarea textarea::placeholder,
+  .input::placeholder,
+  .textarea::placeholder {
+    color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+    opacity: 1;
+  }
+
+  /*
+   * Touch screens: text fields at 16px. Below that iOS Safari zooms the page when a
+   * field gets focus, and the layout does not zoom back.
+   */
+  @media (pointer: coarse) {
+
+    .input,
+    .input-xs,
+    .input-sm,
+    .select,
+    .select-xs,
+    .select-sm,
+    .textarea,
+    .textarea-xs,
+    .textarea-sm {
+      --font-size-min: 1rem;
+    }
+  }
+}
+
+
+@layer components {
+  /* Hover / focus state: `.ug-h-T` / `.ug-f-T` are set by js/utils/hoverState.js on the row that contains a
+     hovered / focused `.T`. They replace `HOST:has(.T:hover)` rules (expensive: see hoverState.js). The marker is
+     written twice on purpose: `:has(.T:hover)` counted as two classes of specificity, one marker class would not. */
+
+  .icon-muted {
+    /* filter: saturate(0.65); */
+    opacity: 0.65;
+  }
+
+  /*
+   * Aggregate entity entry:
+   *  - <640px → EntitySurface card only
+   *  - ≥640px → dense .dash-row only
+   * Visibility uses plain CSS (not Tailwind sm:*).
+   *
+   * IMPORTANT: grid-area / gap rules must NOT apply to .group-header
+   * (also uses dash-row + dash-*-slot). Scoped under .entity-entry /
+   * .entity-row only.
+   */
+  .entity-entry {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Flex/grid children default min-width:auto can force horizontal page scroll */
+  .aggregate-entity-list,
+  .group-section,
+  .group-body,
+  .entity-surface,
+  #app-root,
+  #dash-stats,
+  #dash-filter-bar {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .entity-surface {
+    overflow-x: clip;
+  }
+
+  /* Default (mobile-first): show card surface, hide dense row */
+  .entity-entry>.dash-row {
+    display: none !important;
+  }
+
+  .entity-entry>.entity-surface--aggregate-mobile {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Flat aggregate: cards stack with gap (panel chrome from markup) */
+  #aggregate-flat-list.aggregate-entity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  /* Mobile flat + aggregate cards: no outer panel chrome */
+  @media (max-width: 639px) {
+    #aggregate-flat-list.aggregate-entity-list {
+      gap: 0.75rem;
+      padding: 0;
+      background: transparent !important;
+      border-color: transparent !important;
+      border-width: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none;
+      border-radius: 0;
+    }
+  }
+
+  /*
+   * Mobile grouped aggregate: ONE continuous list panel (same as desktop).
+   * No gap between group headers; first/last header radii come from
+   * GroupHeader isFirst/isLast classes. Only expanded group-body pads cards.
+   */
+  @media (max-width: 639px) {
+    .aggregate-entity-list--grouped {
+      display: block;
+      gap: 0;
+      overflow-x: clip;
+      /* keep root panel classes: bg / border / rounded-xl from markup */
+    }
+
+    .aggregate-entity-list--grouped .group-section {
+      border-radius: 0;
+      background: transparent;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .aggregate-entity-list--grouped .group-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem 0.75rem;
+      background: transparent;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* Preserve continuous list radii: outer root already has rounded-xl.
+       Last expanded body's bottom follows the panel curve. */
+    .aggregate-entity-list--grouped .group-section:last-child .group-body:not(.hidden) {
+      border-bottom-left-radius: 0.75rem;
+      border-bottom-right-radius: 0.75rem;
+    }
+
+    /*
+     * Group header on narrow screens: tighten so the row fits ~320–375px.
+     * Desktop (≥640px) uses the same tracks as entity rows (below).
+     */
+    .group-header.dash-row {
+      grid-template-columns: 1.25rem max-content max-content 2rem minmax(0, 1fr) auto;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      column-gap: 0.375rem;
+    }
+
+    .group-header .dash-controls-slot {
+      min-width: 0 !important;
+    }
+
+    /* Absolute edit affordance sits inside the title cell */
+    .group-header [data-action="quick-edit-group"] {
+      right: 0;
+    }
+  }
+
+  /* Desktop / tablet: dense row, hide mobile card surface */
+  @media (min-width: 640px) {
+
+    /*
+     * Shared dense-row tracks for entity rows AND group headers so
+     * uptime / controls / icon columns line up in grouped mode.
+     */
+    .entity-entry>.dash-row,
+    .group-header.dash-row {
+      display: grid !important;
+      /* chevron 1.25rem · metrics/controls max-content · icon 2rem (w-8) */
+      grid-template-columns: 1.25rem max-content max-content 2rem minmax(6rem, 14rem) minmax(0, 1fr);
+      column-gap: 0.375rem;
+      min-height: auto;
+    }
+
+    /* Group headers: name column flexible so title/description stay readable */
+    .group-header.dash-row {
+      grid-template-columns: 1.25rem max-content max-content 2rem minmax(12rem, 1fr) auto;
+    }
+
+    .entity-entry>.dash-row {
+      grid-template-areas: "chevron metrics controls icon name status";
+    }
+
+    /* Flat + aggregate: no group chevron column — drop the leading 1.25rem track */
+    .entity-entry>.dash-row.dash-row--no-chevron {
+      grid-template-columns: max-content max-content 2rem minmax(6rem, 14rem) minmax(0, 1fr);
+      grid-template-areas: "metrics controls icon name status";
+    }
+
+    .entity-entry>.entity-surface--aggregate-mobile {
+      display: none !important;
+    }
+
+    /* Grouped desktop: single outer panel; rows use borders, no flex gap */
+    .aggregate-entity-list--grouped {
+      display: block;
+      gap: 0;
+    }
+
+    .aggregate-entity-list--grouped .group-body {
+      display: block;
+      gap: 0;
+      padding: 0;
+    }
+
+    /* Flat desktop: dense rows inside the shared outer panel (same as grouped) */
+    #aggregate-flat-list.aggregate-entity-list {
+      display: block;
+      gap: 0;
+      /* keep bg / border / rounded from markup */
+    }
+  }
+
+  /* Slot areas only for entity dense rows — NOT .group-header.dash-row */
+  .entity-entry>.dash-row .dash-chevron-slot,
+  .entity-row.dash-row .dash-chevron-slot {
+    grid-area: chevron;
+  }
+
+  .entity-entry>.dash-row .dash-metrics-slot,
+  .entity-row.dash-row .dash-metrics-slot {
+    grid-area: metrics;
+  }
+
+  .entity-entry>.dash-row .dash-controls-slot,
+  .entity-row.dash-row .dash-controls-slot {
+    grid-area: controls;
+  }
+
+  .entity-entry>.dash-row .dash-icon-slot,
+  .entity-row.dash-row .dash-icon-slot {
+    grid-area: icon;
+  }
+
+  .entity-entry>.dash-row .dash-name-slot,
+  .entity-row.dash-row .dash-name-slot {
+    grid-area: name;
+  }
+
+  /*
+   * Name-slot actions (info / edit / report).
+   * Pinned to the top-right of the name column via absolute positioning
+   * on a full-width relative wrapper (see AggregateRow.js).
+   *
+   * Two modes (class from AGGREGATE_ROW_ACTIONS_ALWAYS_VISIBLE):
+   *   .name-actions--collapsed  → default "⋯"; expand on row hover/focus
+   *   .name-actions--always     → always show real controls
+   *
+   * Hover expand uses opacity/visibility with a 200ms transition-delay so
+   * quick mouse passes do not flash the controls. focus-within is immediate.
+   * Display rules live here (no Tailwind display utilities on more/expanded).
+   */
+  .entity-entry>.dash-row .name-actions,
+  .entity-row.dash-row .name-actions,
+  .group-header.dash-row .name-actions {
+    display: inline-grid;
+    grid-template-areas: "stack";
+    align-items: center;
+    justify-items: end;
+    min-height: 1.25rem;
+    /* Sit above the status slot so DaisyUI tooltips are not painted under the bar */
+    z-index: 40;
+  }
+
+  /*
+   * Raise the whole row while name-actions (info / edit / report) are hovered
+   * so tooltip bubbles paint above the status bar and the next row.
+   * Mirrors .entity-surface-actions-wrap treatment on cards.
+   */
+  .entity-entry.ug-h-name-actions.ug-h-name-actions>.dash-row,
+  .entity-entry.ug-f-name-actions.ug-f-name-actions>.dash-row,
+  .entity-row.dash-row.ug-h-name-actions.ug-h-name-actions,
+  .entity-row.dash-row.ug-f-name-actions.ug-f-name-actions,
+  .group-header.dash-row.ug-h-name-actions.ug-h-name-actions,
+  .group-header.dash-row.ug-f-name-actions.ug-f-name-actions {
+    position: relative;
+    z-index: 80;
+    overflow: visible;
+  }
+
+  .entity-entry.ug-h-name-actions.ug-h-name-actions>.dash-row .name-actions,
+  .entity-entry.ug-f-name-actions.ug-f-name-actions>.dash-row .name-actions,
+  .entity-row.dash-row.ug-h-name-actions.ug-h-name-actions .name-actions,
+  .entity-row.dash-row.ug-f-name-actions.ug-f-name-actions .name-actions,
+  .group-header.dash-row.ug-h-name-actions.ug-h-name-actions .name-actions,
+  .group-header.dash-row.ug-f-name-actions.ug-f-name-actions .name-actions {
+    z-index: 90;
+  }
+
+  .entity-entry>.dash-row .name-actions .tooltip::before,
+  .entity-entry>.dash-row .name-actions .tooltip::after,
+  .entity-row.dash-row .name-actions .tooltip::before,
+  .entity-row.dash-row .name-actions .tooltip::after,
+  .group-header.dash-row .name-actions .tooltip::before,
+  .group-header.dash-row .name-actions .tooltip::after {
+    z-index: 11000 !important;
+  }
+
+  .entity-entry>.dash-row .name-actions-more,
+  .entity-row.dash-row .name-actions-more,
+  .entity-entry>.dash-row .name-actions-expanded,
+  .entity-row.dash-row .name-actions-expanded,
+  .group-header.dash-row .name-actions-more,
+  .group-header.dash-row .name-actions-expanded {
+    grid-area: stack;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    transition-property: opacity, visibility;
+    transition-duration: 80ms;
+    transition-timing-function: ease;
+    transition-delay: 0ms;
+  }
+
+  /* collapsed (default): show ⋯, keep expanded laid out but invisible */
+  .entity-entry>.dash-row .name-actions--collapsed .name-actions-more,
+  .entity-row.dash-row .name-actions--collapsed .name-actions-more,
+  .group-header.dash-row .name-actions--collapsed .name-actions-more {
+    visibility: visible;
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .entity-entry>.dash-row .name-actions--collapsed .name-actions-expanded,
+  .entity-row.dash-row .name-actions--collapsed .name-actions-expanded,
+  .group-header.dash-row .name-actions--collapsed .name-actions-expanded {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Hover: 200ms delay before swap (skips flash on quick passes) */
+  .entity-entry>.dash-row:hover .name-actions--collapsed .name-actions-more,
+  .entity-row.dash-row:hover .name-actions--collapsed .name-actions-more,
+  .group-header.dash-row:hover .name-actions--collapsed .name-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 200ms;
+  }
+
+  .entity-entry>.dash-row:hover .name-actions--collapsed .name-actions-expanded,
+  .entity-row.dash-row:hover .name-actions--collapsed .name-actions-expanded,
+  .group-header.dash-row:hover .name-actions--collapsed .name-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 200ms;
+  }
+
+  /* Keyboard / focus: expand immediately (no delay) */
+  .entity-entry>.dash-row:focus-within .name-actions--collapsed .name-actions-more,
+  .entity-row.dash-row:focus-within .name-actions--collapsed .name-actions-more,
+  .group-header.dash-row:focus-within .name-actions--collapsed .name-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 0ms;
+  }
+
+  .entity-entry>.dash-row:focus-within .name-actions--collapsed .name-actions-expanded,
+  .entity-row.dash-row:focus-within .name-actions--collapsed .name-actions-expanded,
+  .group-header.dash-row:focus-within .name-actions--collapsed .name-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 0ms;
+  }
+
+  /* always: never show ⋯, always show controls */
+  .entity-entry>.dash-row .name-actions--always .name-actions-more,
+  .entity-row.dash-row .name-actions--always .name-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .entity-entry>.dash-row .name-actions--always .name-actions-expanded,
+  .entity-row.dash-row .name-actions--always .name-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .entity-entry>.dash-row .dash-status-slot,
+  .entity-row.dash-row .dash-status-slot {
+    grid-area: status;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  .entity-surface--aggregate-mobile {
+    box-shadow: 0 4px 24px -8px rgb(0 0 0 / 0.25);
+  }
+
+  /* Tooltip */
+
+  .tooltip::before,
+  .tooltip::after {
+    transition-delay: 0ms;
+  }
+
+  .tooltip:hover::before,
+  .tooltip:hover::after {
+    transition-delay: 230ms !important;
+  }
+
+  /* customized delay for tooltip showing.
+    can be used in class, for example, class="tooltip tooltip-delay-200"
+  */
+  .tooltip-delay-200:hover::before,
+  .tooltip-delay-200:hover::after {
+    transition-delay: 200ms !important;
+  }
+
+  .tooltip-delay-500:hover::before,
+  .tooltip-delay-500:hover::after {
+    transition-delay: 1500ms !important;
+  }
+
+  .tooltip {
+    @apply relative z-50;
+  }
+
+  /*
+   * End-aligned tooltip bubble, for triggers at the right edge of a card (the scheduler icons in the stats
+   * strip). DaisyUI centres the bubble on its trigger (inset ... 50% + translateX(-50%); this version has no
+   * tooltip-start / tooltip-end), so a 180 px bubble over an icon 24 px from the screen edge ended 43 px past a
+   * 390 px phone and, although invisible, widened the layout viewport. Here the bubble's right edge is the
+   * trigger's right edge and it grows leftwards. Bottom placement only (what the strip uses).
+   */
+  .tooltip.tooltip-bottom.ug-tip-end > .tooltip-content {
+    /* !important like the other daisyUI tooltip overrides in this file: daisyUI's rules sit in a later cascade
+       layer (utilities > daisyui.*) than this one, so specificity alone does not win. */
+    inset: var(--tt-off) 0 auto auto !important;
+    transform: translateY(var(--tt-pos, -0.25rem)) !important;
+    max-width: min(20rem, calc(100vw - 2rem)) !important;
+  }
+
+  .tooltip::before,
+  .tooltip::after {
+    z-index: 10000 !important;
+  }
+
+  .tooltip::before {
+    font-size: var(--text-caption) !important;
+  }
+
+  /*
+   * Type-badge tooltip (check type desc):
+   * - Position: bottom-right of the badge (left-aligned bubble that
+   *   expands rightward below the trigger — not centered bottom / not right).
+   * - Raise card/row stacking context on hover so the tip paints above
+   *   sibling cards and is not clipped by overflow-x: clip.
+   */
+  /* Idle badge stays below status-container (z-20) so status tips are never
+   * covered by the check-type pill. Only raise on badge hover for its own tip. */
+  .type-badge-tooltip {
+    position: relative;
+    z-index: 10;
+  }
+
+  .type-badge-tooltip:hover,
+  .type-badge-tooltip:focus-within {
+    z-index: 120;
+  }
+
+  /* While a status tip is open, force type badge under the status stack */
+  .entity-surface.ug-h-status-container.ug-h-status-container .type-badge-tooltip,
+  .entity-entry.ug-h-status-container.ug-h-status-container .type-badge-tooltip,
+  .entity-row.ug-h-status-container.ug-h-status-container .type-badge-tooltip,
+  .dash-row.ug-h-status-container.ug-h-status-container .type-badge-tooltip {
+    z-index: 5;
+  }
+
+  /* Bubble: below the badge, left-aligned → content grows to the right */
+  .type-badge-tooltip::before {
+    top: calc(100% + 0.35rem) !important;
+    bottom: auto !important;
+    left: 0 !important;
+    right: auto !important;
+    transform: none !important;
+    max-width: 16rem;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.35;
+  }
+
+  /* Arrow under the badge near its left edge */
+  .type-badge-tooltip::after {
+    top: calc(100% + 0.1rem) !important;
+    bottom: auto !important;
+    left: 0.55rem !important;
+    right: auto !important;
+    transform: none !important;
+  }
+
+  /* Relaxed/compact card corner actions (info / report tooltips + icons) */
+  .entity-surface-actions-wrap {
+    z-index: 40;
+    pointer-events: auto;
+  }
+
+  .entity-surface.ug-h-entity-surface-actions-wrap.ug-h-entity-surface-actions-wrap,
+  .entity-surface.ug-f-entity-surface-actions-wrap.ug-f-entity-surface-actions-wrap {
+    overflow: visible !important;
+    z-index: 80 !important;
+  }
+
+  .entity-surface.ug-h-entity-surface-actions-wrap.ug-h-entity-surface-actions-wrap .entity-surface-actions-wrap,
+  .entity-surface.ug-f-entity-surface-actions-wrap.ug-f-entity-surface-actions-wrap .entity-surface-actions-wrap {
+    z-index: 90;
+  }
+
+  .entity-surface-actions-wrap .tooltip:before,
+  .entity-surface-actions-wrap .tooltip:after {
+    z-index: 11000 !important;
+  }
+
+  /*
+   * Aggregate-mobile card: controls live in .entity-surface-actions on the
+   * meta row (not .entity-surface-actions-wrap). Raise stacking on hover so
+   * mute / info / report DaisyUI tooltips are not clipped by overflow-x:clip
+   * or covered by the status bar / next card.
+   */
+  .entity-surface .entity-surface-actions {
+    position: relative;
+    z-index: 30;
+  }
+
+  .entity-surface.ug-h-entity-surface-actions.ug-h-entity-surface-actions,
+  .entity-surface.ug-f-entity-surface-actions.ug-f-entity-surface-actions,
+  .entity-entry.ug-h-entity-surface-actions.ug-h-entity-surface-actions,
+  .entity-entry.ug-f-entity-surface-actions.ug-f-entity-surface-actions {
+    position: relative;
+    z-index: 90 !important;
+    overflow: visible !important;
+  }
+
+  .entity-surface.ug-h-entity-surface-actions.ug-h-entity-surface-actions .entity-surface-actions,
+  .entity-surface.ug-f-entity-surface-actions.ug-f-entity-surface-actions .entity-surface-actions {
+    z-index: 50;
+  }
+
+  .entity-surface .entity-surface-actions .tooltip::before,
+  .entity-surface .entity-surface-actions .tooltip::after {
+    z-index: 11000 !important;
+  }
+
+  /*
+   * Card controls bar (mute / pause / recheck + edit / info / report):
+   * collapse to "…" by default; expand when the whole card is hovered /
+   * focused. Driven by AGGREGATE_CARD / COMPACT_CARD /
+   * RELAXED_CARD_ACTIONS_ALWAYS_VISIBLE.
+   *
+   * Two placements (see EntitySurface.js):
+   *   --inflow  aggregate-mobile meta row: "…" at the HEAD, right after
+   *             the check-type badge. Height locked to btn-xs (1.5rem).
+   *   --corner  compact/relaxed absolute top-right: "…" at the TRAILING
+   *             edge; more/expanded stack in one grid cell.
+   *
+   * Hover expand: opacity/visibility + 200ms transition-delay (quick
+   * passes do not flash). focus-within: delay 0ms for keyboard users.
+   * No Tailwind display utilities on more/expanded.
+   */
+  .entity-surface-name-actions {
+    align-items: center;
+    min-height: 1.5rem;
+    /* daisyUI btn-xs */
+  }
+
+  .entity-surface-name-actions>.entity-surface-actions-more,
+  .entity-surface-name-actions>.entity-surface-actions-expanded {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 1.5rem;
+    transition-property: opacity, visibility;
+    transition-duration: 80ms;
+    transition-timing-function: ease;
+    transition-delay: 0ms;
+  }
+
+  /* ---------- aggregate-mobile: in-flow after type badge ---------- */
+  .entity-surface-name-actions--inflow {
+    display: inline-grid;
+    grid-template-areas: "stack";
+    justify-items: start;
+  }
+
+  .entity-surface-name-actions--inflow>.entity-surface-actions-more,
+  .entity-surface-name-actions--inflow>.entity-surface-actions-expanded {
+    grid-area: stack;
+  }
+
+  .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: visible;
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .entity-surface:hover .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-more,
+  .entity-entry:hover .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 200ms;
+  }
+
+  .entity-surface:hover .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded,
+  .entity-entry:hover .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 200ms;
+  }
+
+  .entity-surface:focus-within .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-more,
+  .entity-entry:focus-within .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 0ms;
+  }
+
+  .entity-surface:focus-within .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded,
+  .entity-entry:focus-within .entity-surface-name-actions--inflow.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 0ms;
+  }
+
+  .entity-surface-name-actions--inflow.entity-surface-name-actions--always>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .entity-surface-name-actions--inflow.entity-surface-name-actions--always>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ---------- compact / relaxed: absolute top-right corner ---------- */
+  .entity-surface-name-actions--corner {
+    display: inline-grid;
+    grid-template-areas: "stack";
+    justify-items: end;
+  }
+
+  .entity-surface-name-actions--corner>.entity-surface-actions-more,
+  .entity-surface-name-actions--corner>.entity-surface-actions-expanded {
+    grid-area: stack;
+  }
+
+  .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: visible;
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .entity-surface:hover .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 200ms;
+  }
+
+  .entity-surface:hover .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 200ms;
+  }
+
+  .entity-surface:focus-within .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition-delay: 0ms;
+  }
+
+  .entity-surface:focus-within .entity-surface-name-actions--corner.entity-surface-name-actions--collapsed>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition-delay: 0ms;
+  }
+
+  .entity-surface-name-actions--corner.entity-surface-name-actions--always>.entity-surface-actions-more {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .entity-surface-name-actions--corner.entity-surface-name-actions--always>.entity-surface-actions-expanded {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Mobile aggregate card surface: allow tooltips to escape clip.
+   * isolation is intentional (contain paint), so internal stacking must
+   * still put status tips above the meta/actions row on the same card.
+   *
+   * Phone Chrome / iOS Safari: a tap applies sticky CSS :hover on the
+   * status segment, but pointerout often fires on finger-up and clears
+   * the JS .ug-h-* markers. overflow-x: clip on .entity-surface would
+   * then re-clip the still-visible tip (CSS overflow: one non-visible
+   * axis forces the other away from visible). Native :hover /
+   * :focus-within on the card keeps overflow + stacking correct for
+   * that sticky-hover window without :has() or extra JS. */
+  .entity-surface--aggregate-mobile {
+    isolation: isolate;
+  }
+
+  .entity-surface--aggregate-mobile.ug-h-tooltip.ug-h-tooltip,
+  .entity-surface--aggregate-mobile.ug-f-tooltip.ug-f-tooltip,
+  .entity-surface--aggregate-mobile.ug-h-status-container.ug-h-status-container,
+  .entity-surface--aggregate-mobile.ug-f-status-container.ug-f-status-container,
+  .entity-surface--aggregate-mobile:hover,
+  .entity-surface--aggregate-mobile:focus-within {
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    z-index: 90 !important;
+  }
+
+  /* While a status tip is open, keep the meta/actions row under the tip.
+   * Include :hover/:focus-within so sticky touch hover still works after
+   * hoverState markers are cleared on pointerup. */
+  .entity-surface--aggregate-mobile.ug-h-status-container.ug-h-status-container .entity-surface-meta,
+  .entity-surface--aggregate-mobile.ug-f-status-container.ug-f-status-container .entity-surface-meta,
+  .entity-surface--aggregate-mobile.ug-h-status-container.ug-h-status-container .entity-surface-actions,
+  .entity-surface--aggregate-mobile.ug-f-status-container.ug-f-status-container .entity-surface-actions,
+  .entity-surface--aggregate-mobile:hover .entity-surface-meta,
+  .entity-surface--aggregate-mobile:focus-within .entity-surface-meta,
+  .entity-surface--aggregate-mobile:hover .entity-surface-actions,
+  .entity-surface--aggregate-mobile:focus-within .entity-surface-actions {
+    position: relative;
+    z-index: 1;
+  }
+
+  .entity-surface--aggregate-mobile:hover .status-container,
+  .entity-surface--aggregate-mobile:focus-within .status-container {
+    z-index: 80;
+  }
+
+  .entity-surface.ug-h-type-badge-tooltip.ug-h-type-badge-tooltip,
+  .entity-surface.ug-f-type-badge-tooltip.ug-f-type-badge-tooltip,
+  .entity-entry.ug-h-type-badge-tooltip.ug-h-type-badge-tooltip,
+  .entity-entry.ug-f-type-badge-tooltip.ug-f-type-badge-tooltip {
+    position: relative;
+    z-index: 100 !important;
+    overflow: visible !important;
+  }
+
+  .entity-surface.ug-h-type-badge-tooltip.ug-h-type-badge-tooltip .type-badge-tooltip::before,
+  .entity-surface.ug-h-type-badge-tooltip.ug-h-type-badge-tooltip .type-badge-tooltip::after,
+  .entity-surface.ug-f-type-badge-tooltip.ug-f-type-badge-tooltip .type-badge-tooltip::before,
+  .entity-surface.ug-f-type-badge-tooltip.ug-f-type-badge-tooltip .type-badge-tooltip::after {
+    z-index: 11000 !important;
+  }
+
+
+  /* List toolbar: never clip mode/layout/groups/charts dropdowns */
+  #dash-expand-bar,
+  #dash-expand-bar details.dropdown,
+  #dash-expand-bar .dropdown-content {
+    overflow: visible !important;
+  }
+
+  /* Allow floating elements to overflow */
+  .status-container,
+  #aggregate-collapse-list,
+  .group-section,
+  .group-body,
+  .entity-row,
+  .dash-row,
+  #dash-stats,
+  #dash-stats .stat,
+  #dash-stats .stat-actions {
+    overflow: visible !important;
+  }
+
+
+  /* Card hover stacking */
+  .card:hover {
+    z-index: 50 !important;
+  }
+
+
+  /* Avatar */
+  .avatar img {
+    object-fit: contain;
+  }
+
+
+  /* Drag and drop */
+  .card,
+  tr[draggable="true"] {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  .card.dragging,
+  tr.dragging {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+
+  .drop-target {
+    border-color: rgb(59 130 246);
+    background-color: rgba(59 130 246, 0.15);
+  }
+
+  /*
+   * Drag ghost: DaisyUI tooltip bubbles are hidden ::before/::after boxes
+   * positioned above their trigger (up to ~85px above the card). Chrome
+   * includes them when sizing the setDragImage snapshot, which pads the image
+   * on top and shifts the ghost downward. Strip every tooltip pseudo on the
+   * ghost (compact, relaxed, aggregate-mobile, dense rows).
+   */
+  .drag-ghost--bare .tooltip::before,
+  .drag-ghost--bare .tooltip::after,
+  .drag-ghost--bare.tooltip::before,
+  .drag-ghost--bare.tooltip::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  /*
+   * Virtual aggregate list: keep absolute window rows inside the list box so they
+   * cannot paint over the page footer, and fill the spacer with the same surface
+   * colour as the list panel so a brief gap while scrolling never shows the page
+   * background (black/white flash on slow machines).
+   */
+  /* Clip X only — overflow-y:clip was cutting expanded latency drawers on the
+     last rows when rowH lagged real height. Y is sized by the spacer instead. */
+  .ug-virtual-list {
+    overflow-x: clip;
+    overflow-y: visible;
+    /* The list compensates scroll itself when measured rows change size (virtualAggregateList.js);
+       native scroll anchoring would apply the same correction twice. */
+    overflow-anchor: none;
+  }
+
+  .ug-virtual-space {
+    background-color: inherit;
+  }
+
+  .ug-virtual-window {
+    /* Match the list panel so rebuild/innerHTML gaps are not page-coloured. */
+    background-color: inherit;
+  }
+
+  /*
+   * Frosted glass (backdrop blur) is opt-in. Cards and list panels no longer blur by default:
+   * over the default flat theme background it is invisible, but it costs a full-size blur pass
+   * per card on every scroll frame (measured: 2-4x slower scrolling with 150 targets, and
+   * multi-second frames in software-rendered browsers). If you set a background image through
+   * the bg_color placeholder and want the frosted look back, add the class `ug-glass` to it,
+   * e.g. bg_color="ug-glass bg-[url(...)]".
+   */
+  body.ug-glass .entity-surface,
+  body.ug-glass .aggregate-entity-list,
+  body.ug-glass [data-api-login] {
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+
+
+  /* Status */
+  .status-bar {
+    cursor: default;
+  }
+
+  .status-block {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .status-block:hover {
+    transform: scaleY(1.2) scaleX(1);
+    z-index: 10;
+  }
+
+  /*
+   * Stacking (latency tip vs status bar vs header menu)
+   * Tooltip ::before/::after use z-index: 10000, but only within their stacking
+   * context — raise context on hover so tips clear the next row's status bar.
+   * Open latency chart must stay low so status tooltips remain usable.
+   */
+  .latency-sparkline {
+    position: relative;
+    z-index: 0;
+  }
+
+  .latency-sparkline:not([open]):hover,
+  .latency-sparkline:not([open]):focus-within {
+    z-index: 80;
+  }
+
+  .latency-sparkline[open] {
+    z-index: 0;
+  }
+
+  .entity-row.ug-h-status-container.ug-h-status-container,
+  .dash-row.ug-h-status-container.ug-h-status-container,
+  .entity-surface.ug-h-status-container.ug-h-status-container,
+  .entity-entry.ug-h-status-container.ug-h-status-container,
+  .entity-surface.ug-f-status-container.ug-f-status-container,
+  .entity-entry.ug-f-status-container.ug-f-status-container {
+    position: relative;
+    z-index: 90 !important;
+    overflow: visible !important;
+  }
+
+  .status-container {
+    position: relative;
+    z-index: 20;
+  }
+
+  .entity-surface.ug-h-status-container.ug-h-status-container .status-container,
+  .entity-entry.ug-h-status-container.ug-h-status-container .status-container,
+  .entity-row.ug-h-status-container.ug-h-status-container .status-container,
+  .dash-row.ug-h-status-container.ug-h-status-container .status-container,
+  .entity-surface.ug-f-status-container.ug-f-status-container .status-container,
+  .entity-entry.ug-f-status-container.ug-f-status-container .status-container {
+    /* Above idle type-badge (10) and meta actions (30) */
+    z-index: 80;
+  }
+
+  /*
+   * Status-block DaisyUI tooltips:
+   * Each segment is its own .tooltip; without a positioned stacking context
+   * the bubble (::before) loses to later sibling .status-block elements and
+   * to the card's meta/actions row. Keep this CSS-only (no JS) so hover
+   * cost stays O(1) class toggles from hoverState.js.
+   */
+  .status-container .tooltip {
+    position: relative;
+    z-index: 1;
+  }
+
+  .status-container .tooltip:hover,
+  .status-container .tooltip:focus-within {
+    z-index: 100;
+  }
+
+  .status-container .tooltip::before,
+  .status-container .tooltip::after {
+    /* position is already absolute from DaisyUI; enforce top-of-stack paint */
+    z-index: 11000 !important;
+    pointer-events: none;
+  }
+
+  /* Scaled hover block must stay under its own tip bubble */
+  .status-container .tooltip:hover>.status-block,
+  .status-container .tooltip:focus-within>.status-block {
+    z-index: 1;
+  }
+
+  .dashboard-header {
+    position: relative;
+    z-index: 100;
+  }
+
+  .dashboard-header .dropdown {
+    position: relative;
+    z-index: 110;
+  }
+
+  .dashboard-header .dropdown-content {
+    z-index: 11000 !important;
+  }
+
+  /* ------------------------------------------------------------
+  * Status bar density preview
+  * ------------------------------------------------------------ */
+
+  .ops-status-bar-preview {
+    display: flex;
+    align-items: flex-end;
+
+    gap: 2px;
+
+    /* width: 100%; */
+    /* max-width: 28rem; */
+    min-width: 120px;
+
+    height: 42px;
+
+    padding: 0.6rem;
+
+    box-sizing: border-box;
+
+    background: color-mix(in srgb,
+        currentColor 6%,
+        transparent);
+
+    border: 1px solid color-mix(in srgb,
+        currentColor 10%,
+        transparent);
+
+    border-radius: 0.5rem;
+
+    overflow: hidden;
+  }
+
+  .ops-status-bar-preview-block {
+    flex: 0 0 var(--preview-footprint, 6px);
+
+    height: 100%;
+
+    background: currentColor;
+
+    border-radius: 1px;
+
+    opacity: 0.75;
+  }
+
+  .ops-status-bar-preview-meta {
+    @apply text-caption text-muted;
+
+    margin-top: 0.375rem;
+  }
+
+  /* Reports Module Styles */
+  .reports-drawer {
+    --reports-targetbar-width: 18rem;
+    display: grid;
+    grid-template-columns: var(--reports-targetbar-width) minmax(0, 1fr);
+    transition: grid-template-columns 160ms ease;
+  }
+
+  .reports-drawer.targets-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reports-drawer.targets-hidden .reports-targetbar {
+    display: none;
+  }
+
+  .reports-targetbar {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .reports-targetbar-resize {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 5;
+  }
+
+  .reports-targetbar-resize:hover,
+  .reports-targetbar-resize.is-dragging {
+    background: hsl(var(--p) / 0.18);
+  }
+
+  .reports-drawer:not(.is-pinned):not(.targets-hidden) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reports-drawer:not(.is-pinned):not(.targets-hidden) .reports-targetbar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--reports-targetbar-width);
+    z-index: 20;
+    box-shadow: 8px 0 24px hsl(var(--bc) / 0.08);
+  }
+}
+
+
+/* Dashboard status filter chips: swipe horizontally; scrollbar hidden */
+.dash-filter-status-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* legacy Edge */
+}
+
+.dash-filter-status-scroll::-webkit-scrollbar {
+  display: none;
+  /* Chrome, Safari, iOS */
+  height: 0;
+  width: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* dash-view-controls: title-style toggle + multi-col segmented panel     */
+/* ------------------------------------------------------------------ */
+
+.dash-view-controls {
+  /* panel chrome matches filter bar / other dashboard panels */
+  min-width: 0;
+}
+
+.dash-view-toggle {
+  /* title row; pb set in markup to match label→control spacing */
+  line-height: 1.25;
+}
+
+/* Prevent join buttons from overflowing narrow columns (iPad mid widths) */
+.dash-view-row {
+  min-width: 0;
+}
+
+.dash-view-panel .join {
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+
+.dash-view-panel .join .btn {
+  min-width: 0;
+}
+
+.dash-view-panel {
+  transition-property: grid-template-rows;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+.dash-view-panel>.overflow-hidden {
+  min-height: 0;
+}
+
+.dash-view-panel[data-open="0"] .dash-view-panel-inner {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+
+.dash-view-panel[data-open="1"] .dash-view-panel-inner {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 180ms ease-in 20ms;
+}
+
+/* Space between title row and the bordered segment panel (only when open) */
+.dash-view-panel[data-open="1"]>.overflow-hidden {
+  padding-top: 0.5rem;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-view-panel {
+    transition: none !important;
+  }
+
+  .dash-view-panel .dash-view-panel-inner {
+    transition: none !important;
+  }
+
+  .dash-view-chevron {
+    transition: none !important;
+  }
+}
+
+/* ≤ lg: 2-col grid (phones + iPad portrait / narrow landscape).
+     Stretch segmented controls so columns share width evenly. */
+@media (max-width: 1023px) {
+  .dash-view-panel .join {
+    width: 100%;
+  }
+
+  .dash-view-panel .join .btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+/* ≥ lg (1024px): 4-col; controls can size to content */
+@media (min-width: 1024px) {
+  .dash-view-panel-inner {
+    justify-items: start;
+  }
+
+  .dash-view-row {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .dash-view-panel .join {
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+/* Bulk actions stay top-aligned with the View title on desktop */
+#dash-expand-bar.dash-expand-bar {
+  align-items: flex-start;
+}
+
+#header-controls {
+  align-self: flex-start;
+}
+
+/* ------------------------------------------------------------------ */
+/* Group expand chrome + Expand All enter animation                     */
+/* ------------------------------------------------------------------ */
+
+[data-group-chevron] {
+  transition: transform 180ms ease;
+  will-change: transform;
+}
+
+/* Soft fade when a lazy group body is first hydrated */
+[data-group-body-wrap].ug-group-enter {
+  animation: ug-group-body-enter 160ms ease-out;
+}
+
+@keyframes ug-group-body-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-group-chevron] {
+    transition: none !important;
+  }
+
+  [data-group-body-wrap].ug-group-enter {
+    animation: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   Header chrome: language / theme / main menu share width + selected style
+   (selected item uses bg-base-content/20 font-semibold — see theme.js / i18n.js)
+   ========================================================================== */
+@layer components {
+  .dashboard-header .dropdown-content.menu {
+    width: 11rem;
+    /* Tailwind w-44 — room for longer i18n labels */
+  }
+}
+
+/* Schedule & retention: help text under toggles aligns with the toggle control
+   (not indented under the label text). Prefer no ml-* on those descriptions. */
+@layer components {
+  #dm-view-policy label.label+p.text-caption.text-muted {
+    margin-left: 0;
+  }
+}
+
+/* Unlayered on purpose: these must beat the `.hidden` utility (utilities layer) and daisyUI's menu rules, which any
+   layered rule would lose to.
+
+   Theme trigger icon: before JS paints it, show the icon of the selection the inline <head> script found in
+   storage (html[data-theme-selection]); without the attribute the markup default (sun) stays. js/events/theme.js
+   keeps the attribute in step with the icon afterwards. */
+html[data-theme-selection] .theme-mode-icon {
+  display: none;
+}
+
+html[data-theme-selection="light"] .theme-mode-icon[data-icon-for="light"],
+html[data-theme-selection="dark"] .theme-mode-icon[data-icon-for="dark"],
+html[data-theme-selection="system"] .theme-mode-icon[data-icon-for="system"],
+html[data-theme-selection="auto"] .theme-mode-icon[data-icon-for="auto"] {
+  display: inline-block;
+}
+
+/* Main menu: mark the current page. <html data-nav> is set before first paint (static per page; on admin.html by the
+   inline <head> script) and kept in step by js/admin/adminNav.js. Same treatment as the selected theme option. */
+html[data-nav="dashboard"] a[data-nav-key="dashboard"],
+html[data-nav="settings"] a[data-nav-key="settings"],
+html[data-nav="administration"] a[data-nav-key="administration"],
+html[data-nav="analytics"] a[data-nav-key="analytics"],
+html[data-nav="system"] a[data-nav-key="system"] {
+  @apply bg-base-content/20 font-semibold;
+  /* admin.html also sets aria-current="page" on the current link (accessibility). daisyUI styles every
+     [aria-current] menu item as "active" (light text, noise background, inset shadow), which made Settings /
+     Administration look different from the selected language / theme option. Keep only our treatment. */
+  color: inherit;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* Reports range picker (page + dialog).
+   daisyUI opens .dropdown-content on :focus-within and, while the trigger has focus, switches the trigger to
+   pointer-events: none. That broke the picker: pressing the trigger focused it, so the mouse-up hit the wrapper
+   instead of the button, the trigger's click never fired, and the panel stayed in daisyUI's CSS-only mode: an
+   absolutely positioned box clipped by overflow ancestors (.modal-box, #reports-drawer, #reports-panel) or by
+   html { overflow-x: hidden }, with an edge cut off on narrow screens.
+
+   The panel is opened through the Popover API (top layer, see js/reports/reportsTimePicker.js), so here:
+   - the trigger always receives pointer events, and
+   - the panel is hidden unless it is actually popover-open (no focus-within flash of the clipped panel).
+   Browsers without :popover-open keep the CSS-only dropdown. */
+@supports selector(:popover-open) {
+  [data-reports-time-toggle] {
+    pointer-events: auto !important;
+  }
+
+  [data-reports-time-popover]:not(:popover-open) {
+    display: none !important;
+  }
+}

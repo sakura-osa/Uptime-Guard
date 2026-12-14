@@ -1,0 +1,63 @@
+{
+  "$comment": "Configuration for scripts/lint-i18n.mjs. keepKeys = keys looked up dynamically (e.g. runtime exception text returned by the backend). Prefer a `// i18n-ignore` comment for one-off hard-coded strings.",
+  "sourceLocale": "en",
+  "ignoreFiles": [
+    "js/i18n.js"
+  ],
+  "ignoreStrings": [
+    "Hdr",
+    "e.g. app.services.watcher"
+  ],
+  "keepKeys": [
+    "Change Detection",
+    "Connection failed or timed out",
+    "Connection refused",
+    "Connection timeout",
+    "Content Match",
+    "Content mismatch",
+    "DND Exempt_column",
+    "DNS Lookup",
+    "DNS resolution failed",
+    "Docker Container",
+    "HTTP Header",
+    "HTTP Latency",
+    "HTTP Proxy",
+    "HTTP Status Code",
+    "HTTP Timestamp",
+    "HTTP(S) Check",
+    "ICMP Echo Check",
+    "PostgreSQL Database",
+    "Redis Database",
+    "TCP Port",
+    "TLS Certificate",
+    "TLS certificate expired",
+    "TLS certificate expiring soon"
+  ],
+  "keepKeyPrefixes": [],
+  "scriptCheck": {
+    "zh-CN": "simplified",
+    "zh-TW": "traditional"
+  },
+  "backendDir": "../backend/app",
+  "keepKeyPatterns": [
+    "^\\d+(\\.\\d+)?[hdm]$"
+  ],
+  "ignoreHtmlFiles": [
+    "50x.html",
+    "entities.html"
+  ],
+  "backendMessageSources": [
+    {
+      "file": "../backend/app/enums/check_type.py",
+      "block": "CHECK_TYPE_DESCRIPTIONS"
+    }
+  ],
+  "scriptAllow": "台",
+  "$scriptAllow": "Characters that are Simplified forms but also standard in Taiwan (e.g. 主控台), exempt from the script check.",
+  "tInjectedFiles": [
+    "js/system/format.js",
+    "js/system/model.js",
+    "js/system/page.js",
+    "js/system/services.js"
+  ]
+}

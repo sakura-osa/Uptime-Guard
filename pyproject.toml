@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 100
+src = ["backend"]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+ignore = ["RUF012", "B008", "S102", "S110", "BLE001", "DTZ007"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]

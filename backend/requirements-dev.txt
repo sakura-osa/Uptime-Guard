@@ -1,0 +1,6 @@
+# Development and test dependencies for backend/tests.
+-r requirements.txt
+
+pytest
+pytest-asyncio
+httpx2

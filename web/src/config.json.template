@@ -1,0 +1,35 @@
+{
+  "version": "{{version}}",
+  "production_mode": "{{production_mode}}",
+  "db_mode": "{{db_mode}}",
+  "api_base_url": "{{api_base_url}}",
+  "build_time": "{{build_time}}",
+  "default_max_age_minutes": 0,
+  "scheduler": {
+    "interval": 120,
+    "max_blocks": 144,
+    "timespan_hours": 6
+  },
+  "ui": {
+    "blocks_compress_enabled": false,
+    "default_max_blocks": 72,
+    "default_theme": "dark",
+    "default_view_mode": "aggregate",
+    "compact_show_statusbar": true,
+    "dark_theme": "dracula",
+    "light_theme": "silk",
+    "filter_mode": "last",
+    "report_targetbar_tab": "last",
+    "default_grouping_mode": "flat",
+    "status_bar_density": {
+      "footprint_px": 8,
+      "min_blocks": 12,
+      "max_blocks": 72
+    },
+    "latency": {
+      "default_expanded": false,
+      "show_label": false,
+      "show_sparkline": true
+    }
+  }
+}

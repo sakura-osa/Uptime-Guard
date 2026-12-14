@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  schedule:
+    # Weekly scheduled CI run: Monday at 03:00 UTC.
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web lint and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint (typography, i18n, vendor)
+        working-directory: web
+        run: npm run lint:ci
+
+      - name: Test
+        working-directory: web
+        run: npm test
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: t
+          POSTGRES_USER: t
+          POSTGRES_PASSWORD: REDACTED
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U t -d t"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PG_DB: t
+      PG_USER: t
+      PG_PASS: REDACTED
+      PG_HOST: 127.0.0.1
+      PG_PORT: 5432
+      TEST_PG_HOST: 127.0.0.1
+      TEST_PG_PORT: 5432
+      TEST_PG_USER: t
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install PostgreSQL client and backend test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements-dev.txt
+
+      - name: Run backend tests
+        run: TEST_PG_PASS="$PG_PASS" make test-backend
+
+  repository:
+    name: Repository consistency and deployment tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML (compose parity check)
+        run: python -m pip install pyyaml==6.0.3
+
+      - name: Check version consistency
+        run: ./scripts/sync-version.sh --check
+
+      - name: Check generated configuration
+        env:
+          REQUIRE_PYYAML: "1"
+        run: make check-config-sync
+
+      - name: Test deployment scripts
+        env:
+          REQUIRE_PYYAML: "1"
+        run: make test-deploy-scripts

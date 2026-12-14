@@ -1,0 +1,43 @@
+{
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "tailwindcss": "^4.0.0",
+    "@tailwindcss/cli": "^4.0.0",
+    "i18next": "26.4.4",
+    "i18next-browser-languagedetector": "8.2.1",
+    "jsdom": "^26.1.0",
+    "acorn": "^8.15.0",
+    "acorn-walk": "^8.3.4",
+    "espree": "^10.4.0",
+    "eslint-scope": "^8.4.0",
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "build:css": "npx @tailwindcss/cli -i ./src/css/input.css -o ./dist/css/style.css --minify && node scripts/post-css.mjs ./dist/css/style.css",
+    "build:js": "node scripts/bundle.mjs",
+    "watch:css": "npx @tailwindcss/cli -i ./src/css/input.css -o ./src/css/style.css --watch",
+    "lint:typography": "node scripts/check-typography.mjs src",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:i18n:strict": "node scripts/check-i18n.mjs --strict",
+    "check:i18n:scan": "node scripts/check-i18n.mjs --scan-src",
+    "check:i18n:ci": "node scripts/check-i18n.mjs --strict --scan-src",
+    "lint": "npm run lint:typography && npm run lint:i18n",
+    "lint:ci": "npm run lint:typography && npm run lint:i18n && npm run vendor:i18n:check",
+    "i18n:extract": "node scripts/extract-i18n.mjs",
+    "i18n:extract:write": "node scripts/extract-i18n.mjs --write",
+    "i18n:sync": "node scripts/sync-i18n.mjs",
+    "i18n:sync:prune": "node scripts/sync-i18n.mjs --prune",
+    "i18n:sort": "node scripts/sort-i18n.mjs --by-en",
+    "i18n:add": "node scripts/add-locale.mjs",
+    "i18n:check": "node scripts/check-i18n.mjs",
+    "i18n:check:strict": "node scripts/check-i18n.mjs --strict",
+    "i18n:check:ci": "node scripts/check-i18n.mjs --strict --scan-src",
+    "vendor:i18n": "node scripts/vendor-i18n.mjs",
+    "vendor:i18n:check": "node scripts/vendor-i18n.mjs --check",
+    "test": "node --test",
+    "lint:i18n": "node scripts/check-i18n.mjs --strict --scan-src && node scripts/lint-i18n.mjs",
+    "lint:i18n:strict": "node scripts/check-i18n.mjs --strict --scan-src && node scripts/lint-i18n.mjs --strict",
+    "i18n:prune": "node scripts/prune-i18n.mjs"
+  }
+}

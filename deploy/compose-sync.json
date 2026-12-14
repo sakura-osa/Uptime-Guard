@@ -1,0 +1,21 @@
+{
+  "_comment": "Declares the ONLY intended differences between the root compose.yml / .env.template (developer, builds from source) and bundle/compose.yml / bundle/.env.template (end users, pre-built images). Checked by scripts/sync-config-examples.sh --check (also run before every build). Anything not listed here must be identical in both.",
+  "compose": {
+    "ignore_service_keys": ["build", "image", "pull_policy"],
+    "path_normalize": {
+      "./backend/logs": "./logs",
+      "./backend/state": "./state",
+      "./database/backups": "./backups",
+      "./database/pgdata/dev": "./data/postgres"
+    }
+  },
+  "env": {
+    "root_only_keys": ["PG_CLIENT_MAJOR"],
+    "bundle_only_keys": ["UPTIME_GUARD_IMAGE", "UPTIME_GUARD_WEB_IMAGE"],
+    "never_in_bundle": [
+      "PG_CLIENT_MAJOR", "APP_VERSION", "BUILD_TIME", "BUILD_GIT_BRANCH", "BUILD_GIT_COMMIT",
+      "BUILD_GIT_TAG", "BUILD_GIT_DIRTY", "BUILD_I18N_CHECK"
+    ],
+    "bundle_rendered_keys": ["UPTIME_GUARD_IMAGE", "UPTIME_GUARD_WEB_IMAGE"]
+  }
+}

@@ -1,0 +1,114 @@
+/**
+ * status-bar-density-control.css
+ *
+ * Scoped styles for .sbdc (StatusBarDensityControl).
+ *
+ * Theme-adaptive by construction: every color is derived from the
+ * inherited `currentColor` (set by an ancestor via daisyUI classes like
+ * text-base-content) plus `color-mix()` — the same pattern already used
+ * by .ops-status-bar-preview. This deliberately does NOT reference
+ * daisyUI's internal --b1/--bc/--p variables: their names, count, and
+ * color encoding (hsl vs oklch) differ across daisyUI versions, so
+ * hard-coding them is itself a theme-coupling bug waiting to happen.
+ *
+ * No drag tooltip, no numeric meta line under the preview — both were
+ * removed by design. The preview strip communicates density visually
+ * only.
+ */
+
+.sbdc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  /* Visuals (background, border, radius, padding) are handled by
+     DaisyUI utility classes added to the component root; keep this
+     file focused on layout and small refinements. */
+
+  font-family: inherit;
+  color: inherit;
+
+  max-width: 28rem;
+  box-sizing: border-box;
+}
+
+.sbdc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sbdc-title {
+  color: inherit;
+}
+
+.sbdc-slider-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sbdc-edge-label {
+  font-size: var(--text-caption);
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent); /* = text-muted */
+  white-space: nowrap;
+}
+
+.sbdc-range {
+  width: 100%;
+  accent-color: currentColor;
+  cursor: pointer;
+}
+
+.sbdc-limits-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.sbdc-limit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.sbdc-limit-label {
+  font-size: var(--text-caption);
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent); /* = text-muted */
+}
+
+.sbdc-min-input,
+.sbdc-max-input {
+  /* Allow DaisyUI `.input` classes to control background/border so
+     inputs match the rest of the app's themed inputs. Keep only
+     layout/padding/font rules here. */
+  color: inherit;
+
+  padding: 0.25rem 0.5rem;
+
+  font-size: var(--text-body); /* text field */
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sbdc-min-input:focus,
+.sbdc-max-input:focus {
+  outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+  outline-offset: 1px;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.sbdc-preview {
+  margin-top: 0.25rem;
+}
+
+.sbdc-preview-label {
+  display: block;
+  font-size: var(--text-caption);
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent); /* = text-muted */
+  margin-bottom: 0.375rem;
+}
+.sbdc-range-hint {
+  font-size: var(--text-caption);
+}

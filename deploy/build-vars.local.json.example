@@ -1,0 +1,29 @@
+{
+  "_comment": "Copy to deploy/build-vars.local.json (git-ignored). Fill real secrets. It is the last layer: its values override deploy/build-vars.json.",
+
+  "bark_key": "REPLACE_WITH_BARK_DEVICE_KEY",
+  "bark_server": "bark.example.com",
+  "github_token": "ghp_REPLACE_WITH_GITHUB_PAT",
+  "db_pass": "",
+  "api_auth_token": "",
+
+  "mqtt_server_local": "localhost",
+  "mqtt_port_local": 10003,
+  "mqtt_server": "mqtt.example.com",
+  "mqtt_port": 10003,
+
+  "http_proxy": "",
+  "https_proxy": "",
+  "no_proxy": "localhost,127.0.0.1",
+
+  "_Section-Data Management": "Database backup and restore, and other data management features. These are used by the web UI and the CLI.",
+  "data_mgmt_admin_token": "",
+
+  "_Section-Release": "Release and registry settings. These are used by the CLI to build and push images.",
+  "REGISTRY_PROVIDER": "ghcr",
+  "REGISTRY_HOST": "ghcr.io",
+  "REGISTRY_NAMESPACE": "sakura-osa",
+  "REGISTRY_USERNAME": "sakura-osa",
+  "REGISTRY_PASSWORD": "",
+  "REGISTRY_TOKEN": "ghp_REPLACE_WITH_REGISTRY_PAT"
+}

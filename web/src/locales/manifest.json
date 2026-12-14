@@ -1,0 +1,23 @@
+{
+  "defaultLanguage": "en",
+  "languages": {
+    "en": {
+      "label": "English",
+      "nativeLabel": "English",
+      "dir": "ltr",
+      "flag": "🇺🇸"
+    },
+    "zh-CN": {
+      "label": "Chinese (Simplified)",
+      "nativeLabel": "简体中文",
+      "dir": "ltr",
+      "flag": "🇨🇳"
+    },
+    "zh-TW": {
+      "label": "Chinese (Traditional)",
+      "nativeLabel": "繁體中文",
+      "dir": "ltr",
+      "flag": "🇹🇼"
+    }
+  }
+}

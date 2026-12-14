@@ -1,0 +1,165 @@
+name: uptime-guard
+x-app-build: &app-build
+  context: ./backend
+  dockerfile: Dockerfile
+  args:
+    PG_CLIENT_MAJOR: ${PG_CLIENT_MAJOR:-18}
+    HTTP_PROXY: ${HTTP_PROXY:-}
+    HTTPS_PROXY: ${HTTPS_PROXY:-}
+    NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1}
+    APP_VERSION: ${APP_VERSION:-}
+    BUILD_TIME: ${BUILD_TIME:-}
+    BUILD_GIT_BRANCH: ${BUILD_GIT_BRANCH:-}
+    BUILD_GIT_COMMIT: ${BUILD_GIT_COMMIT:-}
+    BUILD_GIT_TAG: ${BUILD_GIT_TAG:-}
+    BUILD_GIT_DIRTY: ${BUILD_GIT_DIRTY:-}
+    BUILD_I18N_CHECK: ${BUILD_I18N_CHECK:-}
+
+services:
+  app:
+    build: *app-build
+    restart: unless-stopped
+    # PING checker: ICMP requires NET_RAW when not running as root/privileged
+    cap_add:
+      - NET_RAW
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8087}:8000"
+    env_file:
+      - .env
+    environment:
+      # resolved once here; the backend only reports them in its startup log
+      DB_BIND_ADDRESS: ${DB_BIND_ADDRESS:-127.0.0.1}
+      DB_PUBLISH_PORT: ${DB_PUBLISH_PORT:-15432}
+      # Durable alert-state root (fail_count / alert_count / incident_id). Default
+      # path inside the container; mount below keeps counters across recreates.
+      ALERT_STATE_ROOT: /data/alert-state
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false        # the bundled db only exists when DB_MODE=container
+    volumes:
+      - ./backend/logs:/app/logs
+      # Data management: backups read-only, plus the audit/state directory read-write (least privilege)
+      - ${DB_BACKUP_DIR:-./database/backups}:/backups:ro
+      - ${DB_BACKUP_DIR:-./database/backups}/.dm:/backups/.dm
+      # Alert flood-control state (survives container recreate)
+      - ${ALERT_STATE_DIR:-./backend/state}:/data/alert-state
+
+  # Data management worker: runs manual backups and deletions queued through the API, one at a time. Same image
+  # as the app (it carries the PostgreSQL client tools); no Docker socket, no published port.
+  dm-worker:
+    build: *app-build
+    restart: unless-stopped
+    entrypoint: ["python", "-m", "app.data_mgmt.worker"]
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false        # the bundled db only exists when DB_MODE=container
+    stop_grace_period: 60s
+    volumes:
+      - ${DB_BACKUP_DIR:-./database/backups}:/backups     # read-write: this is the only service that creates or deletes backups
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys; from pathlib import Path; from app.data_mgmt.tasks import worker_status; sys.exit(0 if worker_status(Path('/backups'))['alive'] else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1}
+        APP_VERSION: ${APP_VERSION:-}
+        BUILD_TIME: ${BUILD_TIME:-}
+        BUILD_GIT_BRANCH: ${BUILD_GIT_BRANCH:-}
+        BUILD_GIT_COMMIT: ${BUILD_GIT_COMMIT:-}
+        BUILD_GIT_TAG: ${BUILD_GIT_TAG:-}
+        BUILD_GIT_DIRTY: ${BUILD_GIT_DIRTY:-}
+        BUILD_I18N_CHECK: ${BUILD_I18N_CHECK:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8088}:80"
+    # Only what the web container needs (applied to config.json at start). The rest of .env holds
+    # secrets (database password, tokens) that an nginx container has no use for.
+    # APP_VERSION / BUILD_TIME are deliberately NOT set here: `KEY: ${KEY:-}` would inject an EMPTY value
+    # that overrides the version baked into the image, and the footer / System Information would lose it.
+    environment:
+      API_BASE_URL: ${API_BASE_URL:-}
+      PRODUCTION_MODE: ${PRODUCTION_MODE:-}
+      DB_MODE: ${DB_MODE:-}
+      bg_color: ${bg_color:-}
+
+  # Fix host-mounted DB dirs before Postgres starts, because the bind mount is often created by the
+  # host as root, while the official postgres image runs as uid/gid 999.
+  db-init:
+    profiles: ["db-container"]
+    image: ${DB_IMAGE:-postgres:16}
+    user: "0:0"
+    volumes:
+      - ${DB_DATA_DIR:-./database/pgdata/dev}:/var/lib/postgresql/data
+      - ${DB_BACKUP_DIR:-./database/backups}:/backups
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /var/lib/postgresql/data /backups
+        chown -R 999:999 /var/lib/postgresql/data /backups
+        chmod -R 750 /var/lib/postgresql/data /backups
+        echo "database permissions fixed for uid 999:999"
+
+  # Bundled PostgreSQL, only when DB_MODE=container (profile db-container).
+  # The data directory is a bind mount (DB_DATA_DIR) so `docker compose down -v` never deletes it.
+  # Published on a host port for external tools - see the `ports:` comment below.
+  db:
+    profiles: ["db-container"]
+    image: ${DB_IMAGE:-postgres:16}
+    restart: unless-stopped
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: ${PG_USER:?set PG_USER in .env}
+      POSTGRES_PASSWORD: ${PG_PASS:?Set PG_PASS in .env}
+      POSTGRES_DB: ${PG_DB:?set PG_DB in .env}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8
+      TZ: ${TZ:-Asia/Shanghai}
+      PGTZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ${DB_DATA_DIR:-./database/pgdata/dev}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    # Optional pg_cron: the app does not require it (History/Stat cleanup runs in backend).
+    # Default image is official Postgres. To enable DB-side pg_cron jobs, use an image that
+    # ships pg_cron and start with an override file — see docs/DB_MODES.md (section "pg_cron").
+    # Do NOT add shared_preload_libraries=pg_cron here: official images fail to start without the library.
+    stop_grace_period: 60s
+    # Published on the host so external tools (pgAdmin, psql, DBeaver) can connect for testing and
+    # maintenance: host=<this server>, port=${DB_PUBLISH_PORT}, database=${PG_DB}, user/password=PG_USER/PG_PASS.
+    # DB_BIND_ADDRESS=127.0.0.1 (default) accepts local connections only; set 0.0.0.0 in .env to allow the
+    # network (use a strong PG_PASS and a firewall). The application itself uses db:5432 on the
+    # Docker network and does not depend on this mapping; delete these lines to publish nothing.
+    ports:
+      - "${DB_BIND_ADDRESS:-127.0.0.1}:${DB_PUBLISH_PORT:-15432}:5432"
+
+  # One-shot helper behind ./dbctl.sh (backup / restore / migrate). Its client tools come from the APPLICATION image
+  # (UPTIME_GUARD_IMAGE), the same PostgreSQL client the web UI's dm-worker uses: a pg_restore cannot read dumps written
+  # by a newer pg_dump, and the web UI writes them with this image's client. It also reads any server up to that major.
+  dbtool:
+    profiles: ["tools"]
+    build: *app-build
+    entrypoint: ["sh", "/opt/tools/db-migrate.sh"]
