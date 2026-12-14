@@ -10,7 +10,7 @@
     "acorn": "^8.15.0",
     "acorn-walk": "^8.3.4",
     "espree": "^10.4.0",
-    "eslint-scope": "^8.4.0",
+    "eslint-scope": "^9.1.2",
     "esbuild": "^0.28.2"
   },
   "scripts": {
