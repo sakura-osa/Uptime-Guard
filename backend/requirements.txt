@@ -15,7 +15,7 @@ pyyaml==6.0.3
 
 lxml>=5.0.0
 
-jsonpath_ng==1.8.0
+jsonpath_ng==1.17.0
 jmespath==1.1.0
 
 # introduced during notification module enhancement
