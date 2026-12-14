@@ -1,11 +1,23 @@
 {
   "_comment": "Copy to deploy/build-vars.local.json (git-ignored). Fill real secrets. It is the last layer: its values override deploy/build-vars.json.",
+  "cors_allowed_origins": "http://localhost:8088,http://192.168.79.17:8088",
+  "db_data_dir": "./database/pgdata",
+  "db_name": "stats_db_pub",
+  "api_port": 8087,
+  "web_port": 8088,
+  "data_mgmt_allow_restore": 1,
+  "api_base_url": "http://192.168.79.17:8087",
+  "api_bind_address": "192.168.79.17",
+  "web_bind_address": "192.168.79.17",
+  "db_bind_address": "192.168.79.17",
 
   "bark_key": "REPLACE_WITH_BARK_DEVICE_KEY",
   "bark_server": "bark.example.com",
   "github_token": "ghp_REPLACE_WITH_GITHUB_PAT",
+
   "db_pass": "",
-  "api_auth_token": "",
+  "db_user": "",
+
 
   "mqtt_server_local": "localhost",
   "mqtt_port_local": 10003,
@@ -15,9 +27,9 @@
   "http_proxy": "",
   "https_proxy": "",
   "no_proxy": "localhost,127.0.0.1",
-
   "_Section-Data Management": "Database backup and restore, and other data management features. These are used by the web UI and the CLI.",
   "data_mgmt_admin_token": "",
+  "api_auth_token": "",
 
   "_Section-Release": "Release and registry settings. These are used by the CLI to build and push images.",
   "REGISTRY_PROVIDER": "ghcr",

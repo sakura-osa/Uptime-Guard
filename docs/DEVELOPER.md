@@ -39,7 +39,7 @@ python3 -m pip install --upgrade pip
 python3 -m pip install -r backend/requirements-dev.txt
 
 # 3. Frontend deps
-cd web && npm ci && cd ..
+cd web && npm install && npm ci && cd ..
 
 # 4. Local secrets / overrides (git-ignored)
 umask 077
