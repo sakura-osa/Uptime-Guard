@@ -1,0 +1,352 @@
+# Build and publish Uptime Guard images to GHCR, and create a GitHub Release.
+#
+# Triggers:
+#   - push of a version tag: v1.2.3 or 1.2.3
+#   - manual workflow_dispatch (choose tag / whether to push / create release)
+#
+# Images (namespace = repository owner, lowercased):
+#   ghcr.io/<owner>/uptime-guard-app:<tag>
+#   ghcr.io/<owner>/uptime-guard-web:<tag>
+#   … and :latest on the default branch tag path when publish_latest is true
+#
+# Prerequisites (one-time):
+#   - Actions → General → Workflow permissions: Read and write (or this workflow’s
+#     packages: write + contents: write is enough with GITHUB_TOKEN)
+#   - After the first push, open each package on github.com → Package settings
+#     → Change visibility to Public if the repo is public
+#
+# Local equivalent:
+#   IMAGE_TAG=1.2.3 REGISTRY_NAMESPACE=<owner> make release-ghcr
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.*"
+      - "[0-9]+.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App / image version (e.g. 1.2.3). Leave empty to use VERSION file."
+        required: false
+        default: ""
+      push_images:
+        description: "Push images to GHCR"
+        type: boolean
+        default: true
+      publish_latest:
+        description: "Also tag and push :latest"
+        type: boolean
+        default: true
+      create_github_release:
+        description: "Create a GitHub Release for this version"
+        type: boolean
+        default: true
+      prerelease:
+        description: "Mark GitHub Release as pre-release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  # GHCR requires lowercase image names
+  APP_IMAGE_NAME: uptime-guard-app
+  WEB_IMAGE_NAME: uptime-guard-web
+
+jobs:
+  release:
+    name: Build, publish, release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+      app_image: ${{ steps.meta.outputs.app_image }}
+      web_image: ${{ steps.meta.outputs.web_image }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and image names
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          OWNER_LC="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "namespace=${OWNER_LC}" >> "$GITHUB_OUTPUT"
+
+          # Prefer dispatch input, then git tag, then VERSION file
+          RAW="${{ github.event.inputs.version }}"
+          if [[ -z "${RAW}" ]]; then
+            if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+              RAW="${GITHUB_REF_NAME}"
+            elif [[ -f VERSION ]]; then
+              RAW="$(tr -d '[:space:]' < VERSION)"
+            else
+              echo "No version: set workflow input, push a tag, or add a VERSION file" >&2
+              exit 1
+            fi
+          fi
+
+          # Normalize: strip leading v for APP_VERSION / IMAGE_TAG (project convention)
+          VERSION="${RAW#v}"
+          if [[ ! "${VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}([.-].*)?$ ]]; then
+            echo "Refusing non-semver-like version: '${VERSION}'" >&2
+            exit 1
+          fi
+
+          APP_IMAGE="${{ env.REGISTRY }}/${OWNER_LC}/${{ env.APP_IMAGE_NAME }}"
+          WEB_IMAGE="${{ env.REGISTRY }}/${OWNER_LC}/${{ env.WEB_IMAGE_NAME }}"
+
+          {
+            echo "version=${VERSION}"
+            echo "image_tag=${VERSION}"
+            echo "app_image=${APP_IMAGE}"
+            echo "web_image=${WEB_IMAGE}"
+            echo "app_image_version=${APP_IMAGE}:${VERSION}"
+            echo "web_image_version=${WEB_IMAGE}:${VERSION}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Version:     ${VERSION}"
+          echo "App image:   ${APP_IMAGE}:${VERSION}"
+          echo "Web image:   ${WEB_IMAGE}:${VERSION}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: ${{ github.event_name == 'push' || inputs.push_images }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Collect build metadata
+        id: build_meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Match scripts/common/build-meta.sh fields used by the Dockerfiles
+          BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          GIT_BRANCH="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)"
+          fi
+          GIT_COMMIT="$(git rev-parse HEAD)"
+          GIT_TAG=""
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            GIT_TAG="${GITHUB_REF_NAME}"
+          fi
+          GIT_DIRTY="false"
+          {
+            echo "build_time=${BUILD_TIME}"
+            echo "git_branch=${GIT_BRANCH}"
+            echo "git_commit=${GIT_COMMIT}"
+            echo "git_tag=${GIT_TAG}"
+            echo "git_dirty=${GIT_DIRTY}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Decide push / latest flags
+        id: flags
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+            echo "gh_release=true" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=${{ inputs.push_images }}" >> "$GITHUB_OUTPUT"
+            echo "latest=${{ inputs.publish_latest }}" >> "$GITHUB_OUTPUT"
+            echo "gh_release=${{ inputs.create_github_release }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Docker meta (app)
+        id: meta_app
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.meta.outputs.app_image }}
+          tags: |
+            type=raw,value=${{ steps.meta.outputs.image_tag }}
+            type=raw,value=latest,enable=${{ steps.flags.outputs.latest == 'true' }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: ${{ steps.flags.outputs.push == 'true' }}
+          tags: ${{ steps.meta_app.outputs.tags }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            BUILD_TIME=${{ steps.build_meta.outputs.build_time }}
+            BUILD_GIT_BRANCH=${{ steps.build_meta.outputs.git_branch }}
+            BUILD_GIT_COMMIT=${{ steps.build_meta.outputs.git_commit }}
+            BUILD_GIT_TAG=${{ steps.build_meta.outputs.git_tag }}
+            BUILD_GIT_DIRTY=${{ steps.build_meta.outputs.git_dirty }}
+            PG_CLIENT_MAJOR=18
+          labels: |
+            org.opencontainers.image.title=uptime-guard-app
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.build_meta.outputs.git_commit }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+          provenance: false
+
+      - name: Verify backend image (dm-worker + pg client)
+        if: ${{ steps.flags.outputs.push == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMG="${{ steps.meta.outputs.app_image }}:${{ steps.meta.outputs.image_tag }}"
+          docker pull "$IMG"
+          docker run --rm --entrypoint python "$IMG" -c "import app.data_mgmt.worker"
+          docker run --rm --entrypoint sh "$IMG" -c \
+            "pg_dump --version && pg_restore --version && psql --version && flock --version >/dev/null && test -x /usr/local/bin/docker-entrypoint.sh"
+          echo "Backend image OK: $IMG"
+
+      - name: Docker meta (web)
+        id: meta_web
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.meta.outputs.web_image }}
+          tags: |
+            type=raw,value=${{ steps.meta.outputs.image_tag }}
+            type=raw,value=latest,enable=${{ steps.flags.outputs.latest == 'true' }}
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./web
+          file: ./web/Dockerfile
+          push: ${{ steps.flags.outputs.push == 'true' }}
+          tags: ${{ steps.meta_web.outputs.tags }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            BUILD_TIME=${{ steps.build_meta.outputs.build_time }}
+            BUILD_GIT_BRANCH=${{ steps.build_meta.outputs.git_branch }}
+            BUILD_GIT_COMMIT=${{ steps.build_meta.outputs.git_commit }}
+            BUILD_GIT_TAG=${{ steps.build_meta.outputs.git_tag }}
+            BUILD_GIT_DIRTY=${{ steps.build_meta.outputs.git_dirty }}
+          labels: |
+            org.opencontainers.image.title=uptime-guard-web
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.build_meta.outputs.git_commit }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+          provenance: false
+
+      - name: Setup Python (bundle env render)
+        if: ${{ steps.flags.outputs.gh_release == 'true' }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install jq
+        if: ${{ steps.flags.outputs.gh_release == 'true' }}
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Refresh bundle/.env.example with published image refs
+        if: ${{ steps.flags.outputs.gh_release == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BUNDLE_APP_IMAGE="${{ steps.meta.outputs.app_image }}:${{ steps.meta.outputs.image_tag }}"
+          export BUNDLE_WEB_IMAGE="${{ steps.meta.outputs.web_image }}:${{ steps.meta.outputs.image_tag }}"
+          if [[ -x scripts/render-bundle-env.sh ]]; then
+            bash scripts/render-bundle-env.sh
+          else
+            echo "scripts/render-bundle-env.sh missing; skipping bundle env refresh"
+          fi
+
+      - name: Build end-user bundle zip
+        if: ${{ steps.flags.outputs.gh_release == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d bundle ]]; then
+            # Prefer make when available; fall back to a minimal zip of bundle/
+            if command -v make >/dev/null 2>&1 && grep -q '^bundle-zip:' Makefile 2>/dev/null; then
+              # bundle-zip runs check-config-sync; allow skip if CI env lacks tools
+              SKIP_CONFIG_CHECK=1 make bundle-env || true
+              cd bundle
+              zip -qr ../uptime-guard-bundle.zip . \
+                -x '.env.template' '.env' 'backups/*' 'data/*' 'logs/*' 'state/*'
+              cd ..
+            else
+              cd bundle
+              zip -qr ../uptime-guard-bundle.zip . \
+                -x '.env.template' '.env' 'backups/*' 'data/*' 'logs/*' 'state/*'
+              cd ..
+            fi
+            ls -la uptime-guard-bundle.zip
+          else
+            echo "No bundle/ directory; skipping bundle artifact"
+          fi
+
+      - name: Create GitHub Release
+        if: ${{ steps.flags.outputs.gh_release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: v${{ steps.meta.outputs.version }}
+          generate_release_notes: true
+          prerelease: ${{ steps.flags.outputs.prerelease == 'true' }}
+          files: |
+            uptime-guard-bundle.zip
+          body: |
+            ## Images
+
+            ```text
+            ${{ steps.meta.outputs.app_image }}:${{ steps.meta.outputs.image_tag }}
+            ${{ steps.meta.outputs.web_image }}:${{ steps.meta.outputs.image_tag }}
+            ```
+
+            Pull:
+
+            ```bash
+            docker pull ${{ steps.meta.outputs.app_image }}:${{ steps.meta.outputs.image_tag }}
+            docker pull ${{ steps.meta.outputs.web_image }}:${{ steps.meta.outputs.image_tag }}
+            ```
+
+            End-user deploy: use the `bundle/` compose stack (or the attached `uptime-guard-bundle.zip`)
+            and set `UPTIME_GUARD_IMAGE` / `UPTIME_GUARD_WEB_IMAGE` to the tags above.
+
+            See [docs/IMAGE_RELEASE.md](docs/IMAGE_RELEASE.md) for local release commands.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Optional: keep CI gates visible on the same workflow run summary for tag releases
+  smoke-ci-note:
+    name: Release notes
+    runs-on: ubuntu-latest
+    needs: release
+    if: always()
+    steps:
+      - name: Summary
+        run: |
+          echo "## Release summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **version:** \`${{ needs.release.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **app:** \`${{ needs.release.outputs.app_image }}:${{ needs.release.outputs.image_tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **web:** \`${{ needs.release.outputs.web_image }}:${{ needs.release.outputs.image_tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "If packages are private after the first push: GitHub → Packages → each image → Package settings → Change visibility → Public." >> "$GITHUB_STEP_SUMMARY"
