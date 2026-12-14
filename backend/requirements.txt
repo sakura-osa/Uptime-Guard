@@ -24,7 +24,7 @@ jmespath==1.1.0
 
 apprise[mqtt]>=1.12.0
 pydantic>=2.0
-paho-mqtt>=2.0
+paho-mqtt>=2.2.0
 
 # integrate alembic
 alembic>=1.17,<2
