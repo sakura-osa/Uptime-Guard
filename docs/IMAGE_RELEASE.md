@@ -38,14 +38,18 @@ VERSION                          ← only place you hand-edit the version number
 | Render templates / `.env` that use `{{version}}` or `UPTIME_GUARD_*_IMAGE` from build-vars | **Yes** — run sync before render / `make build-dev` |
 | CI: ensure JSON has not drifted from `VERSION` | Use `scripts/sync-version.sh --check` |
 
-**Recommended release one-liner** (bump + sync templates + publish):
+**Standard release flow** (promote, review/commit, then publish):
 
 ```bash
-echo 1.2.3 > VERSION
-SYNC=1 IMAGE_TAG=$(tr -d '[:space:]' < VERSION) make release-ghcr
+make promote-version VERSION=1.2.3
+# Update CHANGELOG.md, then prepare generated release metadata.
+make release-prep
+git add VERSION deploy/build-vars.json bundle/.env.example CHANGELOG.md
+git commit -m "Release v1.2.3"
+make publish-all
 ```
 
-`SYNC=1` runs `sync-version` first; `IMAGE_TAG` is the **registry tag** (can differ from app version, but for a semver cut they should match as the bare version (no leading `v`)).
+`promote-version` updates `VERSION` and `deploy/build-vars.json` only; it does not commit, tag, or publish. `publish-all` verifies the committed version, publishes both registries, builds the deployment bundle, pushes committed `main` if needed, and creates the GitHub Release/tag. For one registry, run `make release-ghcr-full` or `make release-dockerhub-full`, followed by `make release-tag`.
 
 ---
 
@@ -78,8 +82,10 @@ The backend image carries PostgreSQL client tools (`PG_CLIENT_MAJOR`, default 18
 |------|---------|--------------|
 | Local development build | `make build-dev` (`make build-dev START=0` for images only) | Uses root `compose.yml`; renders config, builds, and starts services by default |
 | Release build | `make build-release` (builds only; `START=1` to clean with `down -v` and start containers) | No-cache build with root `compose.yml` and a fresh `web/dist`; `PRODUCTION_MODE=Production`; never pushes |
+| Promote a version | `make promote-version VERSION=x.y.z` | Updates `VERSION` and generated build metadata, then prints commit/publish guidance |
 | Prepare a release | `make release-prep` | lint, config check, version sync, and bundle env refresh; does not build or publish images |
-| Publish to GHCR / Docker Hub | `make release-ghcr-full` / `make release-dockerhub-full` | runs release prep, then builds tagged images, verifies the backend image, and pushes |
+| Publish both registries and create release/tag | `make publish-all` | Publishes GHCR + Docker Hub and then creates the GitHub Release/tag |
+| Publish one registry | `make release-ghcr-full` / `make release-dockerhub-full` | Runs release prep, builds tagged images, verifies the backend image, and pushes; finish with `make release-tag` |
 | Deploy/use the published product | files in `bundle/` | image-based Compose deployment; use `bundle/dbctl.sh` against the deployment `.env` |
 
 `make db-*` operates the local source-build deployment through `deploy/db_ctl.sh` and root `compose.yml`.
@@ -172,11 +178,10 @@ chmod 600 deploy/build-vars.local.json
 | `SYNC=1 …` | Run `sync-version` **before** build/push |
 | Script `--dry-run` / `--no-push` | Print commands only / build without push |
 
-**Typical semver release (recommended):**
+**Direct image-publish example** (for image-only publishes; use the standard flow above for a versioned release):
 
 ```bash
-echo 1.2.3 > VERSION
-SYNC=1 IMAGE_TAG=$(tr -d '[:space:]' < VERSION) make release-ghcr
+SYNC=1 IMAGE_TAG=1.2.3 make release-ghcr
 ```
 
 Equivalent explicit steps:
@@ -250,11 +255,14 @@ docker.io/<user>/uptime-guard-web:v1.2.3
 
 ### 2.6 Release checklist
 
-1. `echo X.Y.Z > VERSION`
-2. `make sync-version` **or** pass `SYNC=1` on the release target
-3. Set registry auth in `deploy/build-vars.local.json`, environment variables, or `docker login`
-4. `IMAGE_TAG=X.Y.Z make release-ghcr` (or `release-dockerhub`)
-5. Update `CHANGELOG.md` / git tag as you prefer (`git tag vX.Y.Z`)
+1. Promote with `make promote-version VERSION=X.Y.Z`.
+2. Update `CHANGELOG.md`, then run `make release-prep`.
+3. Review and commit `VERSION`, `deploy/build-vars.json`, `bundle/.env.example`, and `CHANGELOG.md`.
+4. Ensure the commit is on a clean `main` branch, with `main` not behind `origin/main`.
+5. Set registry auth in `deploy/build-vars.local.json`, environment variables, or `docker login`.
+6. Run `make publish-all` to publish both registries and create the GitHub Release/tag.
+
+For a single-registry release, run `make release-ghcr-full` or `make release-dockerhub-full`, then `make release-tag`. Tag creation is centralized in `release-tag`; do not push a Git tag manually as part of this flow. If the image publisher refreshed `bundle/.env.example` with the actual image references, `release-tag` validates and commits that generated file before pushing `main`.
 
 ### 2.7 Configuration precedence and safety
 
@@ -273,8 +281,10 @@ docker.io/<user>/uptime-guard-web:v1.2.3
 
 | 目的 | 命令 | 说明 |
 |------|------|------|
-| **发版到 GHCR**（推荐） | `make release-ghcr-full` | 门禁 + sync → **docker build** → **push**；无需先本地构建 |
-| **发版到 Docker Hub** | `make release-dockerhub-full` | 同上 |
+| **完整发版**（推荐） | `make publish-all` | 发布 GHCR + Docker Hub，再创建 GitHub Release/tag |
+| 仅发版到 GHCR | `make release-ghcr-full`，然后 `make release-tag` | 门禁 + sync → **docker build** → **push**，再创建 Release/tag |
+| 仅发版到 Docker Hub | `make release-dockerhub-full`，然后 `make release-tag` | 同上 |
+| 预备版本 | `make promote-version VERSION=x.y.z` | 更新版本/build-vars 并打印下一步提交和发布提示 |
 | 只做门禁/同步、不推送 | `make release-prep` | lint-i18n、config-sync、sync-version、bundle-env |
 | 本地开发构建并启动 | `make build-dev` | compose.yml；`START=0` 只构建不启动 |
 | 本地 release 构建（先清理再构建） | `make build-release` | `down -v` + `--no-cache` 构建 + `web/dist`；默认不启动，`START=1` 才清理并启动；不推送 |
@@ -282,14 +292,16 @@ docker.io/<user>/uptime-guard-web:v1.2.3
 | 用户侧 bundle zip | `make bundle-zip` | 需已 sync；含 check-config-sync + bundle-env |
 
 ```bash
-# 升版本并推 GHCR（一条命令即可）
-echo 1.2.3 > VERSION
-make release-ghcr-full
-# 或: make release-ghcr-full IMAGE_TAG=1.2.3
+# 标准版本发布流程
+make promote-version VERSION=1.2.3
+# 更新 CHANGELOG.md 后：
+make release-prep
+git add VERSION deploy/build-vars.json bundle/.env.example CHANGELOG.md
+git commit -m "Release v1.2.3"
+make publish-all
 ```
 
-**`make release-ghcr-full` 会做什么？**  
-`release-prep` → `release-ghcr` → `scripts/release-images.sh`：**构建** backend/web 镜像并 **push** 到 GHCR。它独立构建，不复用本机 `build-release` 的镜像。
+`make publish-all` 会运行 release-prep、构建并推送两个镜像仓库，再通过共享 `release-tag` 目标创建 GitHub Release/tag。`release-ghcr-full` 和 `release-dockerhub-full` 只发布镜像；单仓库发布后还需运行 `make release-tag`。
 
 ---
 

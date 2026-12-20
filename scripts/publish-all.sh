@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Complete Uptime Guard release:
-# promote version -> validate -> publish GHCR + Docker Hub -> bundle -> commit/push
-# -> create GitHub Release (without triggering the image-build workflow).
+# Complete Uptime Guard release from an already-promoted and committed VERSION:
+# validate -> publish GHCR + Docker Hub -> create GitHub Release/tag.
 #
 # Usage:
-#   ./scripts/publish-all.sh 1.2.3
+#   ./scripts/publish-all.sh [1.2.3]
 #
 # Requirements:
 #   git, docker, make, python3, zip, gh
 #   Docker login for ghcr.io and Docker Hub (unless registry credentials are supplied)
 #   gh auth login with repo write permission
 #
-# The GitHub Release is created through the Releases API after images are published.
-# This intentionally does NOT push a Git tag: .github/workflows/release.yml listens
-# for tag pushes and would rebuild/re-push GHCR images that this script just published.
+# The version must already be promoted, release-prepared, and committed. The final
+# release-tag step pushes main if needed and creates the GitHub Release/tag through
+# the Releases API, avoiding the tag-push image workflow.
 
 set -euo pipefail
 
@@ -24,21 +23,17 @@ cd "$ROOT_DIR"
 
 usage() {
   cat <<EOF
-Usage: $0 <version> [--dry-run]
+Usage: $0 [version] [--dry-run]
 
-Runs the complete release pipeline:
-  1. Validate clean main branch and release prerequisites.
-  2. Promote VERSION and synchronize deploy/build-vars.json.
-  3. Run release-prep and publish version + latest to GHCR and Docker Hub.
-  4. Build uptime-guard-bundle.zip.
-  5. Commit release metadata and push main.
-  6. Create GitHub Release v<version> and upload the bundle.
+Publishes the already-committed VERSION to GHCR and Docker Hub, then calls
+make release-tag to push committed main (if needed) and create the GitHub
+Release/tag with the deployment bundle.
 
-The release is created via gh release create (not by pushing a tag), avoiding
-the tag-push workflow's duplicate GHCR build and push.
+Run make promote-version VERSION=x.y.z, make release-prep, and commit the
+release metadata before running this command.
 
 Examples:
-  $0 1.2.3
+  $0
   $0 1.2.3 --dry-run
 EOF
 }
@@ -60,13 +55,21 @@ for arg in "$@"; do
   esac
 done
 
+FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+FILE_VERSION="${FILE_VERSION#v}"
+FILE_VERSION="${FILE_VERSION#V}"
 if [[ -z "$VERSION" ]]; then
-  usage >&2
-  exit 2
+  VERSION="$FILE_VERSION"
 fi
+VERSION="${VERSION#v}"
+VERSION="${VERSION#V}"
 
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
   echo "Invalid version: $VERSION" >&2
+  exit 2
+fi
+if [[ "$VERSION" != "$FILE_VERSION" ]]; then
+  echo "Requested version $VERSION does not match VERSION file value $FILE_VERSION." >&2
   exit 2
 fi
 
@@ -92,13 +95,13 @@ fi
 git fetch origin main --tags
 LOCAL_HEAD="$(git rev-parse HEAD)"
 REMOTE_HEAD="$(git rev-parse origin/main)"
-if [[ "$LOCAL_HEAD" != "$REMOTE_HEAD" ]]; then
-  echo "Local main is not exactly aligned with origin/main." >&2
-  echo "Local:  $LOCAL_HEAD"
-  echo "Origin: $REMOTE_HEAD"
-  echo "Run 'git pull --ff-only origin main' and retry." >&2
+if ! git merge-base --is-ancestor "$REMOTE_HEAD" "$LOCAL_HEAD"; then
+  echo "Local main is behind or diverged from origin/main." >&2
+  echo "Run 'git pull --ff-only origin main' and review the result before retrying." >&2
   exit 1
 fi
+
+"$ROOT_DIR/scripts/sync-version.sh" --check
 
 if ! gh auth status >/dev/null 2>&1; then
   echo "GitHub CLI is not authenticated. Run: gh auth login" >&2
@@ -115,6 +118,10 @@ if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; the
   echo "Remote tag $TAG already exists; refusing to reuse it." >&2
   exit 1
 fi
+if git show-ref --verify --quiet "refs/tags/$TAG"; then
+  echo "Local tag $TAG already exists; refusing to reuse it." >&2
+  exit 1
+fi
 
 GHCR_NAMESPACE="${GHCR_NAMESPACE:-sakura-osa}"
 GHCR_USERNAME="${GHCR_USERNAME:-sakura-osa}"
@@ -127,21 +134,21 @@ echo ">>> Release target: $REPO / main / $TAG"
 echo ">>> Preflight passed."
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  echo "[dry-run] Would promote VERSION to $VERSION"
   echo "[dry-run] Would run: make release-prep"
   echo "[dry-run] Would publish $TAG and latest to GHCR and Docker Hub"
-  echo "[dry-run] Would build uptime-guard-bundle.zip"
-  echo "[dry-run] Would commit VERSION, deploy/build-vars.json, bundle/.env.example"
-  echo "[dry-run] Would push main and create GitHub Release $TAG (no tag push)"
+  echo "[dry-run] Would run: make release-tag VERSION=$VERSION"
+  echo "[dry-run] release-tag builds uptime-guard-bundle.zip, pushes committed main if needed, and creates GitHub Release/tag $TAG"
   exit 0
 fi
 
-# Promote before release preparation. promote-version.sh refuses to overwrite edits.
-echo ">>> Promoting version to $VERSION ..."
-bash scripts/promote-version.sh "$VERSION"
-
 echo ">>> Running release-prep ..."
 make release-prep
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "Release preparation changed tracked files." >&2
+  echo "Review, commit the generated release metadata, and retry publish-all." >&2
+  git status --short
+  exit 1
+fi
 
 push_registry() {
   local provider="$1"
@@ -159,6 +166,7 @@ push_registry() {
     "REGISTRY_PROVIDER=$provider"
     "REGISTRY_NAMESPACE=$namespace"
     "IMAGE_TAG=$VERSION"
+    "REFRESH_BUNDLE_ENV=0"
   )
   [[ -n "$username" ]] && env_vars+=("REGISTRY_USERNAME=$username")
   [[ -n "$secret" ]] && env_vars+=("REGISTRY_TOKEN=$secret" "REGISTRY_PASSWORD=$secret")
@@ -179,34 +187,10 @@ push_registry() {
 push_registry ghcr "$GHCR_NAMESPACE" "$GHCR_USERNAME" "$GHCR_TOKEN" ghcr.io
 push_registry dockerhub "$DOCKERHUB_NAMESPACE" "$DOCKERHUB_USERNAME" "$DOCKERHUB_PASSWORD" docker.io
 
-# Ensure the bundle references the exact version just published.
-export BUNDLE_APP_IMAGE="ghcr.io/$(printf '%s' "$GHCR_NAMESPACE" | tr '[:upper:]' '[:lower:]')/uptime-guard-app:$VERSION"
-export BUNDLE_WEB_IMAGE="ghcr.io/$(printf '%s' "$GHCR_NAMESPACE" | tr '[:upper:]' '[:lower:]')/uptime-guard-web:$VERSION"
-bash scripts/render-bundle-env.sh
-make bundle-zip
-
-BUNDLE="$ROOT_DIR/uptime-guard-bundle.zip"
-[[ -s "$BUNDLE" ]] || { echo "Bundle was not created: $BUNDLE" >&2; exit 1; }
-
-# Only stage release-generated, tracked metadata. Never stage unrelated files.
-git add VERSION deploy/build-vars.json bundle/.env.example
-if git diff --cached --quiet; then
-  echo "No release metadata changes to commit." >&2
-  exit 1
-fi
-git diff --cached --check
-git commit -m "chore: release $VERSION"
-
-echo ">>> Pushing main ..."
-git push origin main
-
-echo ">>> Creating GitHub Release $TAG ..."
-gh release create "$TAG" \
-  --repo "$REPO" \
-  --target main \
-  --title "$TAG" \
-  --generate-notes \
-  "$BUNDLE#Uptime Guard deployment bundle"
+echo ">>> Creating GitHub Release/tag through the shared release-tag target ..."
+BUNDLE_APP_IMAGE="ghcr.io/$(printf '%s' "$GHCR_NAMESPACE" | tr '[:upper:]' '[:lower:]')/uptime-guard-app:$VERSION" \
+BUNDLE_WEB_IMAGE="ghcr.io/$(printf '%s' "$GHCR_NAMESPACE" | tr '[:upper:]' '[:lower:]')/uptime-guard-web:$VERSION" \
+  make release-tag VERSION="$VERSION"
 
 echo
 echo ">>> Release completed."

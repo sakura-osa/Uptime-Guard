@@ -13,6 +13,7 @@ build-release: START ?= 0
         db-status db-use db-init db-verify db-backup db-restore db-seed-export db-seed-import \
         db-psql db-to-container db-to-external bundle-env bundle-zip test-db-scripts \
         sync-version promote-version image-build release-ghcr release-dockerhub release-prep release-ghcr-full release-dockerhub-full \
+        publish-all release-tag \
         check-config-sync test-deploy-scripts build-dev build-release git-reset git-finish
 
 up:
@@ -120,6 +121,18 @@ sync-version:         ## write root VERSION into deploy/build-vars.json (templat
 promote-version:      ## safely set VERSION and synchronize generated build metadata (VERSION=1.2.3)
 	@test -n "$(VERSION)" || { echo "Usage: make promote-version VERSION=1.2.3" >&2; exit 2; }
 	./scripts/promote-version.sh "$(VERSION)"
+	@echo
+	@echo "Next: update CHANGELOG.md and prepare the release metadata:"
+	@echo "  make release-prep"
+	@echo "  git add VERSION deploy/build-vars.json bundle/.env.example CHANGELOG.md"
+	@echo "  git commit -m \"Release v$(VERSION)\""
+	@echo
+	@echo "Then publish all registries and create the release tag:"
+	@echo "  make publish-all"
+	@echo "Or publish one registry, then create the tag/release:"
+	@echo "  make release-ghcr-full && make release-tag"
+	@echo "  make release-dockerhub-full && make release-tag"
+	@echo "release-tag may commit the generated bundle image-reference update from a single-registry publish."
 
 image-build: check-config-sync
 	$(if $(SYNC),./scripts/sync-version.sh &&) ./scripts/release-images.sh $(TARGET)
@@ -148,6 +161,15 @@ release-ghcr-full: release-prep
 
 release-dockerhub-full: release-prep
 	IMAGE_TAG=$(if $(IMAGE_TAG),$(IMAGE_TAG),$$(tr -d '[:space:]' < VERSION)) 	  $(MAKE) release-dockerhub
+
+# Create the GitHub Release and version tag after publishing images. The Releases API creates the tag
+# without a git tag push, so the tag-push image workflow does not publish the same images again.
+release-tag: check-config-sync ## create GitHub Release/tag after image publishing
+	./scripts/release-tag.sh $(if $(VERSION),$(VERSION),) $(if $(filter 1 yes true,$(DRY_RUN)),--dry-run,)
+
+# Complete release: publish GHCR + Docker Hub, then push main (if needed) and create the GitHub Release/tag.
+publish-all: check-config-sync ## publish both registries, then create the GitHub Release/tag
+	./scripts/publish-all.sh $(if $(VERSION),$(VERSION),) $(if $(filter 1 yes true,$(DRY_RUN)),--dry-run,)
 
 git-reset:
 	git restore --source=HEAD --staged --worktree -- .
