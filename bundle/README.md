@@ -27,6 +27,7 @@ In `.env` set at least:
 | `API_PORT`, `WEB_PORT` | published ports of the backend API and the web UI |
 | `API_AUTH_TOKEN` | required shared bearer token for application APIs; generate with `openssl rand -hex 32` and keep private |
 | `CORS_ALLOWED_ORIGINS` | comma-separated exact browser origins allowed to call the API; do not use `*` |
+| `FRAME_ANCESTORS` | optional comma-separated exact origins allowed to embed the web UI; empty keeps same-origin framing only |
 | `API_BIND_ADDRESS`, `WEB_BIND_ADDRESS` | published interface for API and web (default `127.0.0.1`; use a trusted reverse proxy for remote access) |
 
 | `DB_BIND_ADDRESS`, `DB_PUBLISH_PORT` | container mode only: host address and port on which the bundled database is published for pgAdmin/psql (default `127.0.0.1:15432`, see below) |
@@ -35,6 +36,12 @@ Generate `API_AUTH_TOKEN` with `openssl rand -hex 32` before starting the applic
 when first using the API and keeps it only in the current tab. The API and web ports bind to `127.0.0.1` by
 default; use a trusted TLS reverse proxy for remote access and configure `CORS_ALLOWED_ORIGINS` to the exact
 browser origin. Do not use `*`.
+
+The web UI sends `frame-ancestors 'self'` by default. To allow a trusted parent page to embed it, set
+`FRAME_ANCESTORS` to that page's exact origin, including scheme and port, for example
+`FRAME_ANCESTORS=http://192.168.79.10:3000`. Do not include a path or use `*`. When configured, the web
+server adds these origins to the CSP allowlist and omits `X-Frame-Options` (which cannot express a
+cross-origin allowlist); all other security headers remain enabled. This setting is separate from API CORS.
 
 Leave `COMPOSE_PROFILES=db-${DB_MODE}` exactly as written: it starts the bundled database only in container mode.
 

@@ -165,6 +165,17 @@ eq "build-release renders PRODUCTION_MODE=Production" "$(RENDER release)" "PRODU
 eq "build-vars production_mode cannot override the build mode" "$(echo '{"production_mode":"Development"}' >"$COPY/deploy/build-vars.local.json"; RENDER release)" "PRODUCTION_MODE=Production"
 rm -f "$COPY/deploy/build-vars.local.json"
 eq "db_ctl style render (no build mode) keeps the .env value" "$(RENDER "")" "PRODUCTION_MODE=Production"
+
+echo "== FRAME_ANCESTORS renders from local build-vars, including the empty default"
+sed -i.bak -E 's/^FRAME_ANCESTORS=.*/FRAME_ANCESTORS={{frame_ancestors}}/' "$COPY/.env.template"
+rm -f "$COPY/.env.template.bak"
+FRAME_RENDER() { (cd "$COPY" && ROOT_DIR="$COPY" DEPLOY_DIR="$COPY/deploy" bash -c 'source deploy/utils.sh; render_env_file' >/dev/null 2>&1; grep -E '^FRAME_ANCESTORS=' "$COPY/.env"); }
+echo '{"frame_ancestors": ""}' >"$COPY/deploy/build-vars.local.json"
+eq "empty frame_ancestors renders as an empty setting" "$(FRAME_RENDER)" "FRAME_ANCESTORS="
+echo '{"frame_ancestors": "http://192.168.79.10:3000"}' >"$COPY/deploy/build-vars.local.json"
+eq "a local parent origin renders into FRAME_ANCESTORS" "$(FRAME_RENDER)" "FRAME_ANCESTORS=http://192.168.79.10:3000"
+rm -f "$COPY/deploy/build-vars.local.json"
+
 (cd "$COPY" && ROOT_DIR="$COPY" DEPLOY_DIR="$COPY/deploy" BUILD_MODE=nonsense bash -c 'source deploy/utils.sh; db_build_mode_layer' >/dev/null 2>&1)
 eq "an unknown build mode is rejected" "$?" 1
 has "make build-dev starts containers by default" "$(make -s -n -C "$ROOT" build-dev)" "START=1 UP=1"

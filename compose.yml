@@ -97,6 +97,7 @@ services:
       API_BASE_URL: ${API_BASE_URL:-}
       PRODUCTION_MODE: ${PRODUCTION_MODE:-}
       DB_MODE: ${DB_MODE:-}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-}
       bg_color: ${bg_color:-}
 
   # Fix host-mounted DB dirs before Postgres starts, because the bind mount is often created by the

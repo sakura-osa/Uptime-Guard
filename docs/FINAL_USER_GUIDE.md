@@ -26,11 +26,12 @@ Use this exact order when you receive the full bundle directory:
 1. Copy `bundle/.env.example` to `bundle/.env`
 2. Set `UPTIME_GUARD_IMAGE`, `UPTIME_GUARD_WEB_IMAGE`, `DB_MODE`, `PG_DB`, `PG_USER`, and a strong `PG_PASS`
 3. Generate and set `API_AUTH_TOKEN` with `openssl rand -hex 32`; set `CORS_ALLOWED_ORIGINS` to the exact browser origin
-4. If `DB_MODE=external`, also fill `PG_HOST` and `PG_PORT`
-5. Run `docker compose up -d`
-6. If you need only a mode switch without moving data, run `./dbctl.sh use container` or `./dbctl.sh use external`, then `./dbctl.sh init` (the backend stays stopped until `init` has prepared the database)
-7. If you need to move data between DBs, run `./dbctl.sh to-container` or `./dbctl.sh to-external`
-8. Run `./dbctl.sh status` and `./dbctl.sh verify` to confirm the target is healthy
+4. If a parent page needs to embed the UI, set `FRAME_ANCESTORS` to its exact origin; otherwise leave it empty
+5. If `DB_MODE=external`, also fill `PG_HOST` and `PG_PORT`
+6. Run `docker compose up -d`
+7. If you need only a mode switch without moving data, run `./dbctl.sh use container` or `./dbctl.sh use external`, then `./dbctl.sh init` (the backend stays stopped until `init` has prepared the database)
+8. If you need to move data between DBs, run `./dbctl.sh to-container` or `./dbctl.sh to-external`
+9. Run `./dbctl.sh status` and `./dbctl.sh verify` to confirm the target is healthy
 
 This is the final-user workflow. Do not use the project root developer scripts for the normal end-user deployment flow.
 

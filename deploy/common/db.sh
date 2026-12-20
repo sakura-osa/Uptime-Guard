@@ -111,6 +111,7 @@ render_env_file() {
         -e 's/^HTTP_PROXY=\{\{http_proxy\}\}$/HTTP_PROXY=/' \
         -e 's/^HTTPS_PROXY=\{\{https_proxy\}\}$/HTTPS_PROXY=/' \
         -e 's/^NO_PROXY=\{\{no_proxy\}\}$/NO_PROXY=/' \
+        -e 's/^FRAME_ANCESTORS=\{\{frame_ancestors\}\}$/FRAME_ANCESTORS=/' \
         "$ROOT_DIR/.env" && rm -f "$ROOT_DIR/.env.bak"
     if [[ -n "$prev_mode" ]]; then
         sed -i.bak -E "s/^PRODUCTION_MODE=.*/PRODUCTION_MODE=$prev_mode/" "$ROOT_DIR/.env" && rm -f "$ROOT_DIR/.env.bak"
