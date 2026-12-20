@@ -1,6 +1,7 @@
 {
   "_comment": "Copy to deploy/build-vars.local.json (git-ignored). Fill real secrets. It is the last layer: its values override deploy/build-vars.json.",
   "cors_allowed_origins": "http://localhost:8088,http://192.168.79.17:8088",
+  "frame_ancestors": "",
   "db_data_dir": "./database/pgdata",
   "db_name": "stats_db_pub",
   "api_port": 8087,

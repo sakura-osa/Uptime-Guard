@@ -31,6 +31,9 @@ Set `cors_allowed_origins` in the appropriate non-secret build-vars layer to the
 separated, for example `https://status.example.com`. Do not use `*`. The API and web ports bind to loopback by
 default; put a trusted TLS reverse proxy in front for remote access, and do not publish the database port publicly.
 
+For an embedded web UI, set `frame_ancestors` to the exact parent origin(s), comma separated, in the non-secret
+build-vars layer. Leave it empty to keep same-origin framing only; do not use `*`.
+
 ## Registry publish
 
 `scripts/release-images.sh` reads `REGISTRY_*` and `IMAGE_TAG` from the environment first, then from the merged build vars.
