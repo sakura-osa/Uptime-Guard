@@ -26,18 +26,21 @@ No `REGISTRY_TOKEN` secret is required for GHCR when using `GITHUB_TOKEN` from A
 
 ## How to cut a release
 
-### A. Tag push (recommended)
+### A. Automated tag-push flow (alternative)
+
+This CI-driven path is separate from the local Make release flow. Do not combine it with `make publish-all` or manual registry publishing for the same version; a tag push triggers the workflow to publish GHCR images.
 
 ```bash
-# 1) Bump the single source of truth
+# 1) Update version metadata and commit it
 echo 0.0.2 > VERSION
 make sync-version   # optional but recommended: align deploy/build-vars.json
+make release-prep   # refresh bundle/.env.example as well
 
 git add VERSION deploy/build-vars.json bundle/.env.example  # if sync changed them
 git commit -m "chore: release 0.0.2"
 git push origin HEAD
 
-# 2) Tag and push (with or without leading v — both work)
+# 2) Tag and push (with or without leading v — both work; triggers CI publishing)
 git tag v0.0.2
 git push origin v0.0.2
 ```
@@ -60,7 +63,7 @@ GitHub → **Actions** → **Release** → **Run workflow**
 
 | Goal | CI | Local |
 |------|----|-------|
-| Publish to GHCR | tag / workflow_dispatch | `make release-ghcr-full` or `IMAGE_TAG=… make release-ghcr` |
+| Publish to GHCR | tag / workflow_dispatch | `make publish-all` (both registries) or `make release-ghcr-full` + `make release-tag` |
 | Version source | tag / input / `VERSION` | root `VERSION` + `scripts/sync-version.sh` |
 | Image verification | `docker run` import + `pg_dump` | same checks inside `scripts/release-images.sh` |
 

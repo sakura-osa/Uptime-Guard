@@ -129,12 +129,18 @@ make db-psql
 App version lives in the root **`VERSION`** file.
 
 ```bash
-make sync-version          # VERSION → deploy/build-vars.json
-make release-prep          # lint + config check + sync + bundle env
-make release-ghcr-full     # full publish path to GHCR (needs registry credentials)
+make promote-version VERSION=0.0.6
+# Update CHANGELOG.md, then prepare and commit the release metadata:
+make release-prep
+git add VERSION deploy/build-vars.json bundle/.env.example CHANGELOG.md
+git commit -m "Release v0.0.6"
+# Publish GHCR + Docker Hub and create the GitHub Release/tag:
+make publish-all
 ```
 
-Full details: [IMAGE_RELEASE.md](IMAGE_RELEASE.md).
+For a single-registry publish, use `make release-ghcr-full` or
+`make release-dockerhub-full`, then run `make release-tag`. Full details:
+[IMAGE_RELEASE.md](IMAGE_RELEASE.md).
 
 ---
 

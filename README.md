@@ -35,12 +35,13 @@ App version is defined in the root **`VERSION`** file (single source of truth).
 | Write `VERSION` into `deploy/build-vars.json` | `make sync-version` |
 | Local compose build (stamps `APP_VERSION` from `VERSION`) | `make build-dev` |
 | Clean release build, no push (clean first, then build) | `make build-release` |
-| Prepare a release | `make release-prep` |
-| Build and publish images to GHCR | `make release-ghcr-full` |
-| Build and publish images to Docker Hub | `make release-dockerhub-full` |
+| Promote a version and print next-step instructions | `make promote-version VERSION=x.y.z` |
+| Publish to GHCR + Docker Hub and create the release/tag | `make publish-all` |
+| Publish one registry, then create the release/tag | `make release-ghcr-full` / `make release-dockerhub-full`, then `make release-tag` |
 
 - **Build** (local): `make build-dev` / `make build-release` — no registry push.
 - **Release** (registry): `make release-ghcr` / `make release-dockerhub` — optional `SYNC=1` runs `sync-version` first.
+- Standard release order: promote, update `CHANGELOG.md`, run `make release-prep`, commit release metadata, then publish. See [docs/IMAGE_RELEASE.md](docs/IMAGE_RELEASE.md).
 
 Full dependency order, checklists, and CI notes: **[docs/IMAGE_RELEASE.md](docs/IMAGE_RELEASE.md)**.
 
