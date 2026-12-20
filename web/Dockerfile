@@ -84,10 +84,12 @@ RUN sed -i 's|__NGINX_ROOT__|/usr/share/nginx/html|g' \
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Applies API_BASE_URL / PRODUCTION_MODE from the container environment to config.json at start
-# (nginx's entrypoint runs every executable script in /docker-entrypoint.d/).
+# Applies the optional frame-ancestor allowlist before nginx starts; scripts in /docker-entrypoint.d/
+# run in lexical order.
+COPY docker-entrypoint.d/30-frame-ancestors.sh /docker-entrypoint.d/30-frame-ancestors.sh
+# Applies API_BASE_URL / PRODUCTION_MODE from the container environment to config.json at start.
 COPY docker-entrypoint.d/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
-RUN chmod +x /docker-entrypoint.d/40-runtime-config.sh
+RUN chmod +x /docker-entrypoint.d/30-frame-ancestors.sh /docker-entrypoint.d/40-runtime-config.sh
 
 EXPOSE 80
 
