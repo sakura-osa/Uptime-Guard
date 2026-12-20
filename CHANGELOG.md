@@ -1,4 +1,10 @@
 # Changelog
+## [v0.0.6] - 2026-12-20
+
+### What's Changed
+- feat: add publish-all to make fix: optimized single target release
+- change: optimize single target release 
+
 ## [v0.0.5] - 2026-12-20
 
 ### What's Changed
