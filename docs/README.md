@@ -29,6 +29,7 @@ Primary reading order:
 
 - [DB_MODES.md](DB_MODES.md) — canonical DB mode explanation and migration model
 - [IMAGE_RELEASE.md](IMAGE_RELEASE.md) — image publishing and registry workflow
+- [Notification-Howto.md](Notification-Howto.md) — Apprise notification channels, templates, routing, and troubleshooting
 - [Checkers-Howto.md](Checkers-Howto.md) — checker configuration and troubleshooting
 - [Howto.md](Howto.md) — general operational how-to
 - [PROXY_FEATURE_SUMMARY.md](PROXY_FEATURE_SUMMARY.md) — proxy feature overview
@@ -38,6 +39,7 @@ Purpose:
 - source-based development and local build flow
 - local or release pipeline database management
 - image publishing and registry usage
+- notification channel and routing configuration
 - operational troubleshooting and feature setup
 
 ## 3. Historical and design notes
@@ -61,6 +63,7 @@ These are historical design/implementation notes and should not be treated as th
 
 ### Canonical development docs
 
+- [Notification-Howto.md](Notification-Howto.md)
 - [Checkers-Howto.md](Checkers-Howto.md)
 - [Howto.md](Howto.md)
 - [PROXY_FEATURE_SUMMARY.md](PROXY_FEATURE_SUMMARY.md)
@@ -72,8 +75,9 @@ For a new contributor or operator, use this order:
 1. Read [FINAL_USER_GUIDE.md](FINAL_USER_GUIDE.md) if you are deploying as a user.
 2. Read [DB_MODES.md](DB_MODES.md) if you need to understand external vs bundled DB behavior.
 3. Read [IMAGE_RELEASE.md](IMAGE_RELEASE.md) if you are preparing an image release.
-4. Use [Checkers-Howto.md](Checkers-Howto.md) or [Howto.md](Howto.md) for operational details.
-5. Keep historical design docs as reference material only.
+4. Read [Notification-Howto.md](Notification-Howto.md) when configuring notification channels, templates, or routes.
+5. Use [Checkers-Howto.md](Checkers-Howto.md) or [Howto.md](Howto.md) for other operational details.
+6. Keep historical design docs as reference material only.
 
 ## 6. Product documentation rule
 
