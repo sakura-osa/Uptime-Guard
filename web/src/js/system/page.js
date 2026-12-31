@@ -151,9 +151,17 @@ export function createSystemInfoPage({
     const issues = view.issues
       .map((issue) => `<li class="flex gap-2"><span class="font-mono shrink-0" aria-hidden="true">${LEVEL_MARK[issue.level] || "•"}</span><span>${esc(describeIssue(issue, t))}</span></li>`)
       .join("");
-    el.innerHTML = `<div class="alert ${ALERT_CLASS[view.level]} alert-soft flex-col items-start gap-1" role="status">
-      <div class="text-body font-semibold">${esc(summaryTitle(view.level, t))}</div>
-      ${issues ? `<ul class="text-body space-y-1">${issues}</ul>` : ""}
+        const application = view.tabs.overview?.find((card) => card.id === "application");
+        const currentVersion = application?.rows.find((item) => item.id === "version")?.value;
+        const updateMessage = currentVersion ? getVersionUpdateCaption(String(currentVersion)) : "";
+      const bannerLevel = view.level; // === "ok" && updateMessage ? "warning" : view.level;
+      const updateItem = updateMessage
+        ? `<li class="flex gap-2"><span class="font-mono shrink-0 text-warning" aria-hidden="true">↑</span><span>${updateMessage}</span></li>`
+        : "";
+        const messages = [issues, updateItem].filter(Boolean).join("");
+        el.innerHTML = `<div class="alert ${ALERT_CLASS[bannerLevel]} alert-soft flex-col items-start gap-1" role="status">
+          <div class="text-body font-semibold">${esc(summaryTitle(bannerLevel, t))}</div>
+          ${messages ? `<ul class="text-body space-y-1">${messages}</ul>` : ""}
     </div>`;
   }
 
