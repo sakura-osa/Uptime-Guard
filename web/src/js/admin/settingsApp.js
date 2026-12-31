@@ -3309,6 +3309,7 @@ await reloadAll();
 
   window.addEventListener("ug:languagechange", () => {
     try { paintSettingsMetaBar(); } catch (_) { }
+    try { paintTimeWindowSummaries(); } catch (_) { }
     try { paintSettingsStaticNotes(); } catch (_) { }
     try { statusBarDensityControl?.refreshI18nLabels?.(); } catch (_) { }
   });
