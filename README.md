@@ -5,7 +5,7 @@
 This project supports two main audiences:
 
 - End-user deployment: use the bundle-based flow and the end-user docs in [docs/FINAL_USER_GUIDE.md](docs/FINAL_USER_GUIDE.md)
-- Developer / ops: use the source-based workflow and the repository docs in [docs/DB_MODES.md](docs/DB_MODES.md) and [docs/IMAGE_RELEASE.md](docs/IMAGE_RELEASE.md)
+- Developer / ops: use the source-based workflow and the repository docs in [docs/DB_MODES.md](docs/DB_MODES.md), [docs/IMAGE_RELEASE.md](docs/IMAGE_RELEASE.md), and [docs/Notification-Howto.md](docs/Notification-Howto.md)
 
 For the full documentation index and classification, see [docs/README.md](docs/README.md).
 

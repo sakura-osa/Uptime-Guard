@@ -1,4 +1,10 @@
 # Changelog
+## [v0.0.7] - 2026-12-31
+
+### What's Changed
+- i18n for jp
+- New version check and notify
+
 ## [v0.0.6] - 2026-12-20
 
 ### What's Changed

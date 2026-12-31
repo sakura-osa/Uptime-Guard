@@ -57,6 +57,8 @@ const LANGUAGE_ALIASES = {
   "zh-hant": "zh-TW",
   "zh-sg": "zh-CN",
   "zh-hans": "zh-CN",
+  "ja-jp": "ja",
+  "jp": "ja",
 };
 
 
@@ -95,6 +97,15 @@ const FLAG_SVG = {
   </g>
   <circle cx="16" cy="16" r="15.4" fill="none" stroke="currentColor" stroke-opacity=".15"/>
 </svg>`,
+  ja: `<svg viewBox="0 0 32 32" class="h-full w-full" aria-hidden="true">
+  <clipPath id="ug-flag-clip-ja"><circle cx="16" cy="16" r="15.2"/></clipPath>
+  <g clip-path="url(#ug-flag-clip-ja)">
+    <rect width="32" height="32" fill="#fff"/>
+    <circle cx="16" cy="16" r="6.4" fill="#BC002D"/>
+  </g>
+  <circle cx="16" cy="16" r="15.4" fill="none" stroke="currentColor" stroke-opacity=".15"/>
+</svg>`,
+
 };
 
 /** Circular flag badge matching theme-controller btn-sm btn-square footprint. */
@@ -112,7 +123,8 @@ function flagBadge(code, { sizeClass = "h-4 w-4" } = {}) {
   const html = svg
     .replace(/ug-flag-clip-en/g, `${uid}-en`)
     .replace(/ug-flag-clip-cn/g, `${uid}-cn`)
-    .replace(/ug-flag-clip-tw/g, `${uid}-tw`);
+    .replace(/ug-flag-clip-tw/g, `${uid}-tw`)
+    .replace(/ug-flag-clip-ja/g, `${uid}-ja`);
   return `<span class="inline-flex items-center justify-center ${sizeClass} rounded-full overflow-hidden shrink-0" aria-hidden="true">${html}</span>`;
 }
 

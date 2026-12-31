@@ -53,7 +53,7 @@ before(async () => {
 
 test('initialises in English with all manifest languages', () => {
   assert.equal(i18n.getLanguage(), 'en');
-  assert.deepEqual(i18n.getSupportedLanguages().map((l) => l.code), ['en', 'zh-CN', 'zh-TW']);
+  assert.deepEqual(i18n.getSupportedLanguages().map((l) => l.code), ['en', 'zh-CN', 'zh-TW', 'ja']);
 });
 
 test('t(): lookup, interpolation, plurals, fallbacks', () => {
@@ -65,6 +65,7 @@ test('t(): lookup, interpolation, plurals, fallbacks', () => {
   assert.equal(i18n.t('No such key', 'Fallback text'), 'Fallback text');
   assert.equal(i18n.t('No such key', {}, 'Fallback text'), 'Fallback text');
 });
+
 
 test('setLanguage(): translates DOM, persists, updates <html>, fires event', async () => {
   let eventLanguage = null;
@@ -249,7 +250,7 @@ test('login screen uses the shared language menu and follows language changes', 
   assert.equal(remember.nextElementSibling.textContent, 'Keep me logged in');
   assert.deepEqual(
     [...overlay.querySelectorAll('[data-ug-language-option]')].map((option) => option.dataset.ugLanguageOption),
-    ['en', 'zh-CN', 'zh-TW'],
+    ['en', 'zh-CN', 'zh-TW', 'ja'],
   );
 
   await i18n.setLanguage('zh-CN');
