@@ -1806,5 +1806,6 @@
   "Timezone": "时区",
   "{{count}} year_one": "{{count}} 年",
   "{{count}} year_other": "{{count}} 年",
-  "New version {{version}} available": "有新版本 {{version}} 可用"
+  "New version {{version}} available": "有新版本 {{version}} 可用",
+  "GitHub": "GitHub"
 }

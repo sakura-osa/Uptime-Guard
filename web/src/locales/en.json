@@ -1806,5 +1806,6 @@
   "Timezone": "Timezone",
   "{{count}} year_one": "{{count}} year",
   "{{count}} year_other": "{{count}} years",
-  "New version {{version}} available": "New version {{version}} available"
+  "New version {{version}} available": "New version {{version}} available",
+  "GitHub": "GitHub"
 }

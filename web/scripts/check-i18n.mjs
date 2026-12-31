@@ -54,9 +54,9 @@ const ALLOWED_SAME_AS_EN = new Set([
   'nginx',
   'Python', // proper nouns / variable names shown verbatim on the System Information page
   'NO_PROXY',
-  'GitHub',
+  'GitHub', // brand name shown verbatim
   'Cron',
-  'DND'// config / API field name shown verbatim
+  'DND',
 ]);
 
 function tokens(value) {
