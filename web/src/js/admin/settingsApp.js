@@ -7,6 +7,7 @@
 
 import { SETTINGS_GROUP_CARDS } from "./adminNavModel.js";
 import { bindAdvancedToggle } from "./advancedToggle.js";
+import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences } from "../utils/footer.js";
 import { TYPE_CRON_WINDOW, TYPE_TIME_WINDOW, canonicalRuleType } from "../utils/scheduleRuleTypes.js";
 import { t, N_ } from "../i18n.js";
 import { describeScheduleError } from "../utils/scheduleErrors.js";
@@ -2320,8 +2321,61 @@ export function createSettingsApp(options = {}) {
   // Event binding
   // ============================================================
 
+  function bindUpdateSettings() {
+    const interval = el("update-interval-value");
+    const intervalUnit = el("update-interval-unit");
+    const toast = el("update-toast-enabled");
+    const checkButton = el("update-check-now");
+    const status = el("update-check-status");
+    if (!interval || !intervalUnit || !toast || !checkButton) return;
+
+    const paint = () => {
+      const prefs = getUpdatePreferences();
+      interval.value = String(prefs.intervalValue);
+      intervalUnit.value = prefs.intervalUnit;
+      toast.checked = prefs.toastEnabled;
+      const checkedAt = getLastUpdateCheckAt();
+      const last = checkedAt ? t("Last attempted: {{time}}", { time: new Date(checkedAt).toLocaleString() }) : t("No release check attempted yet");
+      const error = getLastUpdateCheckError();
+      const nextAt = getNextUpdateCheckAt();
+      const next = t("Next scheduled check: {{time}}", { time: new Date(nextAt).toLocaleString() });
+      status.textContent = `${last}${error ? ` · ${t("Last check failed: {{error}}", { error })}` : ""} · ${next}`;
+    };
+    const persist = () => {
+      interval.max = intervalUnit.value === "days" ? "30" : "168";
+      if (Number(interval.value) > Number(interval.max)) interval.value = interval.max;
+      const prefs = saveUpdatePreferences({
+        intervalValue: interval.value,
+        intervalUnit: intervalUnit.value,
+        toastEnabled: toast.checked,
+      });
+      interval.value = String(prefs.intervalValue);
+      paint();
+    };
+    interval.addEventListener("change", persist);
+    intervalUnit.addEventListener("change", persist);
+    toast.addEventListener("change", persist);
+    checkButton.addEventListener("click", async () => {
+      checkButton.disabled = true;
+      status.textContent = t("Checking for updates…");
+      try {
+        await checkLatestRelease({ force: true });
+        refreshUpdateUi();
+        const checkedAt = getLastUpdateCheckAt();
+        const error = getLastUpdateCheckError();
+        status.textContent = error
+          ? t("Update check failed: {{error}}", { error })
+          : (checkedAt ? t("Last checked: {{time}}", { time: new Date(checkedAt).toLocaleString() }) : t("Unable to check for updates"));
+      } finally {
+        checkButton.disabled = false;
+      }
+    });
+    paint();
+  }
+
   function bind() {
     bindListEditors();
+    bindUpdateSettings();
     bindThemeSelectPreview();
     bindOpsNavigationFlush();
 

@@ -8,7 +8,7 @@
  */
 import { esc, formatTime } from "./format.js";
 import { TABS, buildView, describeIssue, renderLabel, renderValue, summaryTitle, toDiagnosticsMarkdown } from "./model.js";
-import { checkLatestRelease, getVersionUpdateSuperscript } from "../utils/footer.js";
+import { checkLatestRelease, getVersionUpdateCaption } from "../utils/footer.js";
 import { buildServicesView, renderServicesHtml } from "./services.js";
 import { renderSystemLogs, stopSystemLogs } from "./logs.js";
 
@@ -207,7 +207,7 @@ export function createSystemInfoPage({
             const hint = item.hint ? `<div class="text-caption text-muted font-sans">${esc(t(item.hint))}</div>` : "";
             let suffix = item.htmlSuffix || "";
             if (!suffix && card.id === "application" && item.id === "version" && item.value) {
-              suffix = getVersionUpdateSuperscript(String(item.value));
+              suffix = getVersionUpdateCaption(String(item.value));
             }
             return `<div class="grid grid-cols-1 md:grid-cols-[minmax(9rem,0.9fr)_minmax(0,1.3fr)] gap-1 md:gap-4 py-2 border-b border-base-content/10 last:border-b-0">
               <dt class="text-body text-muted">${esc(renderLabel(card, item, t))}</dt>
