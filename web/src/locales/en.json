@@ -1833,5 +1833,6 @@
   "No release check attempted yet": "No release check attempted yet",
   "Next scheduled check: {{time}}": "Next scheduled check: {{time}}",
   "Last check failed: {{error}}": "Last check failed: {{error}}",
-  "Update check failed: {{error}}": "Update check failed: {{error}}"
+  "Update check failed: {{error}}": "Update check failed: {{error}}",
+  "Update interval unit": "Update interval unit"
 }

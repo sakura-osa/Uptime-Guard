@@ -168,7 +168,7 @@ export function createSettingsApp(options = {}) {
 
     setTimeout(() => node.remove(), 3200);
   }
-  
+
   function showToast_old(msg, type = "info") {
     const box = el("toast-box");
 
@@ -2339,7 +2339,8 @@ export function createSettingsApp(options = {}) {
       const error = getLastUpdateCheckError();
       const nextAt = getNextUpdateCheckAt();
       const next = t("Next scheduled check: {{time}}", { time: new Date(nextAt).toLocaleString() });
-      status.textContent = `${last}${error ? ` · ${t("Last check failed: {{error}}", { error })}` : ""} · ${next}`;
+
+      status.textContent = `${last}${error ? ` · ${t("Last check failed: {{error}}", { error })}` : ""} · ${next}`; // i18n-ignore
     };
     const persist = () => {
       interval.max = intervalUnit.value === "days" ? "30" : "168";

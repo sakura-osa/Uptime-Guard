@@ -145,6 +145,7 @@ function scheduleNextCheck() {
     const release = await checkLatestRelease();
     handleReleaseKnown(release);
   }, delay);
+  scheduledCheckTimer.unref?.();
 }
 
 function isCheckDue({ force }, prefs) {

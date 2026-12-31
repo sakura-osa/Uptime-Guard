@@ -1833,5 +1833,7 @@
   "No release check attempted yet": "尚未尝试检查版本",
   "Next scheduled check: {{time}}": "下次计划检查：{{time}}",
   "Last check failed: {{error}}": "上次检查失败：{{error}}",
-  "Update check failed: {{error}}": "更新检查失败：{{error}}"
+  "Update check failed: {{error}}": "更新检查失败：{{error}}",
+  "Update interval unit": "更新间隔单位"
+
 }
