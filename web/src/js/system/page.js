@@ -8,6 +8,7 @@
  */
 import { esc, formatTime } from "./format.js";
 import { TABS, buildView, describeIssue, renderLabel, renderValue, summaryTitle, toDiagnosticsMarkdown } from "./model.js";
+import { checkLatestRelease, getVersionUpdateSuperscript } from "../utils/footer.js";
 import { buildServicesView, renderServicesHtml } from "./services.js";
 import { renderSystemLogs, stopSystemLogs } from "./logs.js";
 
@@ -204,9 +205,13 @@ export function createSystemInfoPage({
             const v = renderValue(item, env, view);
             const tone = v.missing ? "text-faint" : TONE_CLASS[v.tone] || "";
             const hint = item.hint ? `<div class="text-caption text-muted font-sans">${esc(t(item.hint))}</div>` : "";
+            let suffix = item.htmlSuffix || "";
+            if (!suffix && card.id === "application" && item.id === "version" && item.value) {
+              suffix = getVersionUpdateSuperscript(String(item.value));
+            }
             return `<div class="grid grid-cols-1 md:grid-cols-[minmax(9rem,0.9fr)_minmax(0,1.3fr)] gap-1 md:gap-4 py-2 border-b border-base-content/10 last:border-b-0">
               <dt class="text-body text-muted">${esc(renderLabel(card, item, t))}</dt>
-              <dd class="text-body min-w-0 break-words whitespace-pre-wrap ${v.mono ? "font-mono" : ""} ${tone}"${v.title ? ` title="${esc(v.title)}"` : ""}>${esc(v.text)}${hint}</dd>
+              <dd class="text-body min-w-0 break-words whitespace-pre-wrap ${v.mono ? "font-mono" : ""} ${tone}"${v.title ? ` title="${esc(v.title)}"` : ""}>${esc(v.text)}${suffix}${hint}</dd>
             </div>`;
           })
           .join("");
@@ -343,6 +348,8 @@ export function createSystemInfoPage({
       listen(doc.defaultView, type, () => selectTab(tabFromLocation(), { fromHistory: true }));
     }
     disposers.push(onLanguageChange(() => render())); // the fix: re-render everything in the new language
+    // Re-paint Application version when a newer GitHub release is known
+    checkLatestRelease().then((rel) => { if (rel) render(); });
     render();
     return load();
   }

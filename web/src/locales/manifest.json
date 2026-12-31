@@ -18,6 +18,12 @@
       "nativeLabel": "繁體中文",
       "dir": "ltr",
       "flag": "🇹🇼"
+    },
+    "ja": {
+      "label": "Japanese",
+      "nativeLabel": "日本語",
+      "dir": "ltr",
+      "flag": "🇯🇵"
     }
   }
 }

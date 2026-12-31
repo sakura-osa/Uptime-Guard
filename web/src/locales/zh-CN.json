@@ -1798,14 +1798,13 @@
   "Custom range": "自定义范围",
   "Granularity": "粒度",
   "Retention covers the last {{days}} days.": "数据仅保留最近 {{days}} 天。",
-  "Enter a valid range.": "请输入有效的范围。"
-,
+  "Enter a valid range.": "请输入有效的范围。",
   "Absolute time range": "绝对时间范围",
   "Quick ranges": "快捷范围",
   "Apply time range": "应用时间范围",
   "Last {{duration}}": "最近 {{duration}}",
-  "Timezone": "时区"
-,
+  "Timezone": "时区",
   "{{count}} year_one": "{{count}} 年",
-  "{{count}} year_other": "{{count}} 年"
+  "{{count}} year_other": "{{count}} 年",
+  "New version {{version}} available": "有新版本 {{version}} 可用"
 }
