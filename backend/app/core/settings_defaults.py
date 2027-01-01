@@ -190,6 +190,26 @@ def default_settings() -> dict[str, Any]:
                 "show_label": "false",
                 "show_sparkline": "true",
             },
+            # Browser-facing policy is stored server-side; the backend task
+            # honors interval/clock. toast_enabled only gates the admin toast.
+            "update_check": {
+                "mode": "interval",
+                "interval_value": 6,
+                "interval_unit": "hours",
+                "clock_time": "10:30",
+                "clock_period": "day",
+                "toast_enabled": True,
+            },
+            "update_check_state": {
+                "last_attempt_at": 0,
+                "last_error": "",
+                "latest": {
+                    "tag": "",
+                    "name": "",
+                    "html_url": "",
+                    "fetched_at": 0,
+                },
+            },
         },
     }
 

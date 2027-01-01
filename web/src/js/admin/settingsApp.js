@@ -7,7 +7,7 @@
 
 import { SETTINGS_GROUP_CARDS } from "./adminNavModel.js";
 import { bindAdvancedToggle } from "./advancedToggle.js";
-import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences } from "../utils/footer.js";
+import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences, refreshUpdateStatus, setUpdateApiBase, applyUpdateStatusSnapshot } from "../utils/footer.js";
 import { TYPE_CRON_WINDOW, TYPE_TIME_WINDOW, canonicalRuleType } from "../utils/scheduleRuleTypes.js";
 import { t, N_, getLanguage } from "../i18n.js";
 import { describeScheduleError } from "../utils/scheduleErrors.js";
@@ -875,6 +875,9 @@ export function createSettingsApp(options = {}) {
           ? ["1", "true", "yes", "on"].includes(val.trim().toLowerCase())
           : !!val;
 
+      } else if (input.type === "radio") {
+        input.checked = val != null && String(val) === String(input.value);
+
       } else if (valueType === "json") {
         let jsonVal = val;
         // Legacy time_windows: rules absent → synthesise window rules from schedules.
@@ -928,6 +931,7 @@ export function createSettingsApp(options = {}) {
 
     paintSettingsMetaBar();
     paintTimeWindowSummaries();
+    try { paintUpdateSettingsStatus(); } catch (_) {}
   }
 
   function paintTimeWindowSummaries() {
@@ -1057,6 +1061,12 @@ export function createSettingsApp(options = {}) {
 
       if (input.type === "checkbox") {
         value = input.checked;
+
+      } else if (input.type === "radio") {
+        if (!input.checked) {
+          return;
+        }
+        value = input.value;
 
       } else if (valueType === "json") {
         const text = input.value.trim();
@@ -1406,6 +1416,7 @@ export function createSettingsApp(options = {}) {
     maintenance: "time_windows",
     dnd: "time_windows",
     ui: "ui",
+    update: "ui",
   };
 
   let opsNavigationFlushHandler = null;
@@ -2336,7 +2347,7 @@ export function createSettingsApp(options = {}) {
     const toast = el("update-toast-enabled");
     const checkButton = el("update-check-now");
     const status = el("update-check-status");
-    const modeRadios = [...(document.querySelectorAll('input[name="update-check-mode"]') || [])];
+    const modeRadios = [...(document.querySelectorAll('input[name="ui.update_check.mode"]') || [])];
     if (!interval || !intervalUnit || !toast || !checkButton || !modeRadios.length) return;
 
     const selectedMode = () => modeRadios.find((r) => r.checked)?.value || "interval";
@@ -2359,17 +2370,9 @@ export function createSettingsApp(options = {}) {
     };
 
     const paint = () => {
-      const prefs = getUpdatePreferences();
-      for (const radio of modeRadios) {
-        radio.disabled = false;
-        radio.checked = radio.value === prefs.mode;
-      }
-      syncModeUi(prefs.mode);
-      interval.value = String(prefs.intervalValue);
-      intervalUnit.value = prefs.intervalUnit;
-      if (clockTime) clockTime.value = prefs.clockTime;
-      if (clockPeriod) clockPeriod.value = prefs.clockPeriod;
-      toast.checked = prefs.toastEnabled;
+      const mode = selectedMode();
+      for (const radio of modeRadios) radio.disabled = false;
+      syncModeUi(mode);
       const checkedAt = getLastUpdateCheckAt();
       const last = checkedAt
         ? t("Last attempted: {{time}}", { time: formatWhen(checkedAt) })
@@ -2377,55 +2380,74 @@ export function createSettingsApp(options = {}) {
       const error = getLastUpdateCheckError();
       const nextAt = getNextUpdateCheckAt();
       let next;
-      if (prefs.mode === "system") next = t("Next check: when System Information is opened");
+      if (mode === "system") next = t("Next check: when System Information is opened");
       else if (nextAt) next = t("Next scheduled check: {{time}}", { time: formatWhen(nextAt) });
       else next = t("Next scheduled check: not scheduled");
       const failed = error ? t("Last check failed: {{error}}", { error }) : "";
-      // Full line is rebuilt from translated fragments whenever language changes.
       status.textContent = failed
         ? t("{{last}} · {{failed}} · {{next}}", { last, failed, next })
         : t("{{last}} · {{next}}", { last, next });
     };
     paintUpdateSettingsStatus = paint;
 
-    const persist = () => {
-      interval.max = intervalUnit.value === "days" ? "30" : "168";
-      if (Number(interval.value) > Number(interval.max)) interval.value = interval.max;
-      const prefs = saveUpdatePreferences({
-        mode: selectedMode(),
-        intervalValue: interval.value,
-        intervalUnit: intervalUnit.value,
-        clockTime: clockTime?.value || "10:30",
-        clockPeriod: clockPeriod?.value || "day",
-        toastEnabled: toast.checked,
+    for (const radio of modeRadios) {
+      radio.addEventListener("change", () => {
+        syncModeUi(selectedMode());
       });
-      interval.value = String(prefs.intervalValue);
-      paint();
-    };
+    }
+    intervalUnit.addEventListener("change", () => {
+      interval.max = intervalUnit.value === "days" ? "30" : "168";
+    });
 
-    for (const radio of modeRadios) radio.addEventListener("change", persist);
-    interval.addEventListener("change", persist);
-    intervalUnit.addEventListener("change", persist);
-    clockTime?.addEventListener("change", persist);
-    clockPeriod?.addEventListener("change", persist);
-    toast.addEventListener("change", persist);
     checkButton.addEventListener("click", async () => {
       checkButton.disabled = true;
       status.textContent = t("Checking for updates…");
       try {
-        await checkLatestRelease({ force: true });
-        refreshUpdateUi();
-        const checkedAt = getLastUpdateCheckAt();
-        const error = getLastUpdateCheckError();
-        status.textContent = error
-          ? t("Update check failed: {{error}}", { error })
-          : (checkedAt ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) }) : t("Unable to check for updates"));
+        // Prefer the Settings API client (correct api_base_url + auth), not a bare footer fetch.
+        if (service?.checkUpdates) {
+          const raw = await service.checkUpdates({ force: true, source: "manual" });
+          applyUpdateStatusSnapshot?.(raw);
+          refreshUpdateUi();
+          const errMsg = raw?.state?.last_error || "";
+          const checkedAt = raw?.state?.last_attempt_at || 0;
+          status.textContent = errMsg
+            ? t("Update check failed: {{error}}", { error: errMsg })
+            : (checkedAt
+              ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) })
+              : t("Unable to check for updates"));
+        } else {
+          await checkLatestRelease({ force: true, source: "manual" });
+          refreshUpdateUi();
+          const checkedAt = getLastUpdateCheckAt();
+          const error = getLastUpdateCheckError();
+          status.textContent = error
+            ? t("Update check failed: {{error}}", { error })
+            : (checkedAt ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) }) : t("Unable to check for updates"));
+        }
+      } catch (err) {
+        status.textContent = t("Update check failed: {{error}}", { error: err?.message || String(err) });
       } finally {
         checkButton.disabled = false;
+        paint();
       }
     });
+
+    // After settings form fill, re-sync mode UI and status from server snapshot.
     paint();
+    void (async () => {
+      try {
+        setUpdateApiBase(apiBase);
+        if (service?.getUpdatesStatus) {
+          const raw = await service.getUpdatesStatus();
+          applyUpdateStatusSnapshot?.(raw);
+        } else {
+          await refreshUpdateStatus?.();
+        }
+      } catch (_) { /* offline / older backend */ }
+      paint();
+    })();
   }
+
 
   function bind() {
     bindListEditors();
@@ -3419,6 +3441,8 @@ const form =
         config.api_base_url,
       );
     }
+    // Keep update-check fetches on the API host (never the static web origin).
+    setUpdateApiBase(config.api_base_url || apiBase);
 
 
     bind();

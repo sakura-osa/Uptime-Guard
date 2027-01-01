@@ -146,6 +146,14 @@ export const THEME_SELECTION_STORAGE_KEY = "UG_ThemeSelection";
  * <head> script so the next page load paints the right icon before any JS runs.
  */
 export const THEME_EFFECTIVE_STORAGE_KEY = "UG_ThemeEffective";
+
+/** Update-check toast state (browser-local only; policy lives in ui.update_check on the server). */
+export const UPDATE_TOAST_DISMISSED_KEY = "UG_UpdateToastDismissed";
+export const UPDATE_REMIND_AFTER_KEY = "UG_UpdateRemindAfter";
+export const UPDATE_TOAST_SHOWN_KEY = "UG_UpdateToastShownWindow";
+/** Optional short client mirror of server latest release for fast footer paint. */
+export const UPDATE_LATEST_CACHE_KEY = "UG_LatestRelease";
+
 // filter mode
 export const FILTER_LOAD_MODE_STORAGE_KEY = "UG_FilterLoadMode";
 

@@ -1828,7 +1828,7 @@
   "6 hours": "6 hours",
   "1 day": "1 day",
   "Update available — {{version}}": "Update available — {{version}}",
-  "Release Notes": "Release notes",
+  "Release Notes": "Release Notes",
   "Last attempted: {{time}}": "Last attempted: {{time}}",
   "No release check attempted yet": "No release check attempted yet",
   "Next scheduled check: {{time}}": "Next scheduled check: {{time}}",
@@ -1853,5 +1853,6 @@
   "Update check time": "Update check time",
   "Update check period": "Update check period",
   "{{last}} · {{next}}": "{{last}} · {{next}}",
-  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}"
+  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}",
+  "Update available": "Update available"
 }

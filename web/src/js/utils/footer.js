@@ -1,296 +1,67 @@
 /**
  * Shared footer metadata and release-update helpers.
  *
- * Release metadata is cached between scheduled checks. Page navigation never
- * forces a GitHub request: the persisted policy decides when polling is due.
+ * Policy and GitHub fetches live on the server (ui.update_check*). This module
+ * reads /api/v1/updates/status, paints footer/System UI, and keeps toast
+ * skip/remind state in browser-local storage (constants.js).
  */
 import { t } from "../i18n.js";
+import { fetchWithApiAuth, getApiAuthToken } from "../api/apiAuth.js";
+import { DEFAULT_API_BASE } from "../config/constants.js";
+import {
+  UPDATE_TOAST_DISMISSED_KEY,
+  UPDATE_REMIND_AFTER_KEY,
+  UPDATE_TOAST_SHOWN_KEY,
+  UPDATE_LATEST_CACHE_KEY,
+} from "../config/constants.js";
 
 const GITHUB_REPO = "sakura-osa/Uptime-Guard";
-const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
-const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const CACHE_KEY = "UG_LatestRelease";
-const CHECK_META_KEY = "UG_UpdateCheckMeta";
-const LEGACY_LAST_ATTEMPT_KEY = "UG_LatestReleaseAttemptAt";
-const PREFS_KEY = "UG_UpdatePreferences";
-const DISMISSED_TOAST_KEY = "UG_UpdateToastDismissed";
-const LEGACY_SKIPPED_TAG_KEY = "UG_UpdateSkippedTag";
-const REMIND_AFTER_KEY = "UG_UpdateRemindAfter";
-const TOAST_SHOWN_KEY = "UG_UpdateToastShownWindow";
-const LEGACY_LAST_ERROR_KEY = "UG_LatestReleaseLastError";
-const DEFAULT_INTERVAL_HOURS = 6;
+/** Set from admin/system boot so we never fall back to the static web origin. */
+let configuredApiBase = "";
 
-let latestRelease = null;
+export function setUpdateApiBase(base) {
+  configuredApiBase = String(base || "").replace(/\/+$/, "");
+}
+
+const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
+
+let latestStatus = null;
 let checkPromise = null;
-let scheduledCheckTimer = null;
-let reminderTimer = null;
 let lastFooter = null;
 let languageHooked = false;
-let storageListenerInstalled = false;
 
-function storageGet(storage, key) {
-  try { return storage?.getItem(key) ?? null; } catch { return null; }
-}
-function storageSet(storage, key, value) {
-  try { storage?.setItem(key, value); } catch { /* storage may be unavailable */ }
-}
-function readJson(key, fallback = null) {
-  try { return JSON.parse(storageGet(globalThis.localStorage, key) || "null") || fallback; }
-  catch { return fallback; }
-}
-
-function readCheckMeta() {
-  const saved = readJson(CHECK_META_KEY, {});
-  return {
-    lastAttemptAt: Number(saved.lastAttemptAt || storageGet(globalThis.localStorage, LEGACY_LAST_ATTEMPT_KEY) || 0),
-    lastSuccessAt: Number(saved.lastSuccessAt || 0),
-    lastError: String(Object.hasOwn(saved, "lastError") ? saved.lastError : (storageGet(globalThis.localStorage, LEGACY_LAST_ERROR_KEY) || "")),
-    frequency: saved.frequency || null,
-  };
-}
-
-function writeCheckMeta(patch) {
-  const current = readCheckMeta();
-  storageSet(globalThis.localStorage, CHECK_META_KEY, JSON.stringify({ ...current, ...patch }));
-}
-
-export function getUpdatePreferences() {
-  const saved = readJson(PREFS_KEY, {});
-  const mode = saved.mode === "system" || saved.mode === "clock" ? saved.mode : "interval";
-  const intervalUnit = saved.intervalUnit === "days" ? "days" : "hours";
-  const intervalHours = Number(saved.intervalHours);
-  const rawValue = Number(saved.intervalValue);
-  const intervalValue = Number.isFinite(rawValue)
-    ? Math.min(intervalUnit === "days" ? 30 : 168, Math.max(1, Math.round(rawValue)))
-    : (intervalUnit === "days" ? 1 : (Number.isFinite(intervalHours) ? Math.min(168, Math.max(1, Math.round(intervalHours))) : DEFAULT_INTERVAL_HOURS));
-  const clockTime = typeof saved.clockTime === "string" && /^\d{1,2}:\d{2}$/.test(saved.clockTime)
-    ? saved.clockTime
-    : "10:30";
-  const clockPeriod = saved.clockPeriod === "week" || saved.clockPeriod === "month" ? saved.clockPeriod : "day";
-  return {
-    mode,
-    intervalUnit,
-    intervalValue,
-    intervalHours: intervalUnit === "days" ? intervalValue * 24 : intervalValue,
-    clockTime,
-    clockPeriod,
-    toastEnabled: saved.toastEnabled !== false,
-  };
-}
-
-export function saveUpdatePreferences(prefs = {}) {
-  const current = getUpdatePreferences();
-  const mode = prefs.mode === "system" || prefs.mode === "clock" || prefs.mode === "interval"
-    ? prefs.mode
-    : current.mode;
-  const intervalUnit = prefs.intervalUnit === "days" ? "days" : (prefs.intervalUnit === "hours" ? "hours" : current.intervalUnit);
-  const maxValue = intervalUnit === "days" ? 30 : 168;
-  const requestedValue = Number(prefs.intervalValue ?? (prefs.intervalHours != null ? Number(prefs.intervalHours) / (intervalUnit === "days" ? 24 : 1) : current.intervalValue));
-  const intervalValue = Number.isFinite(requestedValue) ? Math.min(maxValue, Math.max(1, Math.round(requestedValue))) : current.intervalValue;
-  const clockTime = typeof prefs.clockTime === "string" && /^\d{1,2}:\d{2}$/.test(prefs.clockTime)
-    ? prefs.clockTime
-    : current.clockTime;
-  const clockPeriod = prefs.clockPeriod === "week" || prefs.clockPeriod === "month" || prefs.clockPeriod === "day"
-    ? prefs.clockPeriod
-    : current.clockPeriod;
-  const next = {
-    mode,
-    intervalUnit,
-    intervalValue,
-    intervalHours: intervalUnit === "days" ? intervalValue * 24 : intervalValue,
-    clockTime,
-    clockPeriod,
-    toastEnabled: prefs.toastEnabled !== false,
-  };
-  storageSet(globalThis.localStorage, PREFS_KEY, JSON.stringify(next));
-  writeCheckMeta({
-    frequency: {
-      mode: next.mode,
-      intervalUnit: next.intervalUnit,
-      intervalValue: next.intervalValue,
-      clockTime: next.clockTime,
-      clockPeriod: next.clockPeriod,
-    },
-  });
-  if (!next.toastEnabled && typeof document !== "undefined") {
-    document.getElementById("ug-update-toast")?.remove();
-  }
-  scheduleNextCheck();
-  return next;
-}
-
-/** Next wall-clock due time after `lastMs` for fixed-time mode. */
-function nextClockDueAt(lastMs, timeStr, period) {
-  const parts = String(timeStr || "10:30").split(":");
-  const hh = Math.min(23, Math.max(0, Number(parts[0]) || 0));
-  const mm = Math.min(59, Math.max(0, Number(parts[1]) || 0));
-  const base = lastMs > 0 ? lastMs : 0;
-  let d = new Date(base || Date.now());
-  d.setSeconds(0, 0);
-  d.setMilliseconds(0);
-  d.setHours(hh, mm, 0, 0);
-  if (d.getTime() <= base) {
-    if (period === "week") d.setDate(d.getDate() + 7);
-    else if (period === "month") d.setMonth(d.getMonth() + 1);
-    else d.setDate(d.getDate() + 1);
-  }
-  return d.getTime();
-}
-
-function parseSemver(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  const m = String(raw).trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)/);
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-/** True when remote is strictly newer than current (semver major.minor.patch). */
-export function isNewerVersion(current, remote) {
-  const a = parseSemver(current);
-  const b = parseSemver(remote);
-  if (!a || !b) return false;
-  for (let i = 0; i < 3; i++) {
-    if (b[i] > a[i]) return true;
-    if (b[i] < a[i]) return false;
-  }
-  return false;
-}
-
-function readCache() {
+function storageGet(store, key) {
   try {
-    const raw = storageGet(globalThis.localStorage, CACHE_KEY) || storageGet(globalThis.sessionStorage, CACHE_KEY);
-    const obj = raw ? JSON.parse(raw) : null;
-    return obj && obj.tag && obj.fetchedAt ? obj : null;
+    return store?.getItem?.(key) ?? null;
   } catch {
     return null;
   }
 }
 
-function writeCache(obj) {
-  const value = JSON.stringify(obj);
-  storageSet(globalThis.localStorage, CACHE_KEY, value);
-  storageSet(globalThis.sessionStorage, CACHE_KEY, value);
-}
-
-function lastAttemptAt() {
-  return readCheckMeta().lastAttemptAt;
-}
-
-function setLastAttemptAt(value) {
-  writeCheckMeta({ lastAttemptAt: value, lastError: "" });
-}
-
-function scheduleNextCheck() {
-  if (scheduledCheckTimer) clearTimeout(scheduledCheckTimer);
-  scheduledCheckTimer = null;
-  const prefs = getUpdatePreferences();
-  if (typeof setTimeout !== "function") return;
-  // System-only mode: no background timer; checks run when System Information opens or Check now.
-  if (prefs.mode === "system") return;
-  const dueAt = getNextUpdateCheckAt() || Date.now();
-  const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
-  scheduledCheckTimer = setTimeout(async () => {
-    scheduledCheckTimer = null;
-    const release = await checkLatestRelease();
-    handleReleaseKnown(release);
-  }, delay);
-  scheduledCheckTimer.unref?.();
-}
-
-function isCheckDue(options = {}, prefs) {
-  if (options.force) return true;
-  const last = lastAttemptAt();
-  if (prefs.mode === "system") {
-    // Background loads never poll; System Information passes source: "system".
-    return options.source === "system";
+function storageSet(store, key, value) {
+  try {
+    store?.setItem?.(key, value);
+  } catch {
+    /* ignore */
   }
-  if (prefs.mode === "clock") {
-    return Date.now() >= nextClockDueAt(last, prefs.clockTime, prefs.clockPeriod);
+}
+
+function readJson(key, fallback) {
+  try {
+    return JSON.parse(storageGet(globalThis.localStorage, key) || "null") || fallback;
+  } catch {
+    return fallback;
   }
-  return !last || Date.now() - last >= prefs.intervalHours * 60 * 60 * 1000;
-}
-
-/**
- * Check the GitHub release endpoint only when the configured policy is due.
- * `force: true` is reserved for the explicit Check now action.
- */
-export function checkLatestRelease(options = {}) {
-  const cached = latestRelease || readCache();
-  if (cached) latestRelease = cached;
-  const prefs = getUpdatePreferences();
-  if (!isCheckDue(options, prefs)) {
-    scheduleNextCheck();
-    return Promise.resolve(cached);
-  }
-  if (checkPromise) return checkPromise;
-
-  setLastAttemptAt(Date.now());
-  checkPromise = fetch(LATEST_RELEASE_API, {
-    headers: { Accept: "application/vnd.github+json" },
-    credentials: "omit",
-  })
-    .then((response) => {
-      if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
-      return response.json();
-    })
-    .then((data) => {
-      if (!data?.tag_name) throw new Error("GitHub did not return a latest release.");
-      writeCheckMeta({ lastSuccessAt: Date.now(), lastError: "" });
-      latestRelease = {
-          tag: String(data.tag_name).replace(/^v/i, ""),
-          name: data.name || data.tag_name,
-          html_url: data.html_url || GITHUB_RELEASES_URL,
-          fetchedAt: Date.now(),
-        };
-      writeCache(latestRelease);
-      return latestRelease;
-    })
-    .catch((error) => {
-      writeCheckMeta({ lastError: String(error?.message || "Release check failed") });
-      return latestRelease;
-    })
-    .finally(() => {
-      checkPromise = null;
-      scheduleNextCheck();
-    });
-  return checkPromise;
-}
-
-export function getLatestReleaseSync() {
-  return latestRelease || readCache();
-}
-
-export function getLastUpdateCheckAt() {
-  const value = lastAttemptAt();
-  return value > 0 ? value : null;
-}
-
-export function getLastUpdateCheckError() {
-  return readCheckMeta().lastError;
-}
-
-export function getUpdateCheckMeta() {
-  return readCheckMeta();
-}
-
-export function getNextUpdateCheckAt() {
-  const prefs = getUpdatePreferences();
-  const last = lastAttemptAt();
-  if (prefs.mode === "system") return null;
-  if (prefs.mode === "clock") return nextClockDueAt(last, prefs.clockTime, prefs.clockPeriod);
-  return last ? last + prefs.intervalHours * 60 * 60 * 1000 : Date.now();
-}
-
-export function refreshUpdateUi() {
-  handleReleaseKnown(getLatestReleaseSync());
 }
 
 function escapeHtml(value) {
-  return String(value)
+  return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
 function escapeAttr(value) {
   return escapeHtml(value).replace(/'/g, "&#39;");
 }
@@ -304,13 +75,311 @@ function releaseUrl(release) {
   }
 }
 
+function apiBase() {
+  if (configuredApiBase) return configuredApiBase;
+  const cfg = globalThis.APP_CONFIG || {};
+  // Same key as config.json / appConfig.js (not api_base / apiBase).
+  const base = cfg.api_base_url || cfg.api_base || cfg.apiBase || DEFAULT_API_BASE || "";
+  return String(base).replace(/\/+$/, "");
+}
+
+async function fetchJson(path, { method = "GET", body } = {}) {
+  const base = apiBase();
+  if (!base) {
+    throw new Error("api_base_url is not configured");
+  }
+  const url = `${base}${path.startsWith("/") ? path : `/${path}`}`;
+  const init = { method, headers: { Accept: "application/json" } };
+  if (body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = typeof body === "string" ? body : JSON.stringify(body);
+  }
+  // Shared auth helper (API token header / query) used by the rest of the admin UI.
+  const resp = await fetchWithApiAuth(url, init, globalThis.fetch, getApiAuthToken);
+  const text = await resp.text();
+  let parsed = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      const snip = text.slice(0, 80).replace(/\s+/g, " ");
+      throw new Error(
+        resp.ok
+          ? `Update API returned non-JSON from ${url}: ${snip}`
+          : `HTTP ${resp.status} from ${url}: ${snip}`,
+      );
+    }
+  }
+  if (!resp.ok) {
+    const detail = parsed?.detail || parsed?.message || `HTTP ${resp.status}`;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return parsed;
+}
+
+function normalizeStatus(raw) {
+  const policy = raw?.policy || {};
+  const state = raw?.state || {};
+  const latest = state.latest || {};
+  return {
+    current_version: String(raw?.current_version || ""),
+    policy: {
+      mode: policy.mode || "interval",
+      interval_value: Number(policy.interval_value || 6),
+      interval_unit: policy.interval_unit || "hours",
+      clock_time: policy.clock_time || "10:30",
+      clock_period: policy.clock_period || "day",
+      toast_enabled: policy.toast_enabled !== false,
+    },
+    state: {
+      last_attempt_at: Number(state.last_attempt_at || 0),
+      last_error: String(state.last_error || ""),
+      latest: {
+        tag: String(latest.tag || ""),
+        name: String(latest.name || ""),
+        html_url: String(latest.html_url || ""),
+        fetched_at: Number(latest.fetched_at || 0),
+      },
+    },
+    update_available: !!raw?.update_available,
+    next_due_at: raw?.next_due_at == null ? null : Number(raw.next_due_at),
+  };
+}
+
+export function applyUpdateStatusSnapshot(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  cacheLatest(normalizeStatus(raw));
+  return latestStatus;
+}
+
+function cacheLatest(status) {
+  latestStatus = status;
+  const latest = status?.state?.latest;
+  if (latest?.tag) {
+    storageSet(
+      globalThis.localStorage,
+      UPDATE_LATEST_CACHE_KEY,
+      JSON.stringify({
+        tag: latest.tag,
+        name: latest.name,
+        html_url: latest.html_url,
+        fetchedAt: latest.fetched_at,
+      }),
+    );
+  }
+}
+
+export function isNewerVersion(current, remote) {
+  const parts = (v) => {
+    const cleaned = String(v || "").trim().replace(/^[vV]/, "").split("+")[0].split("-")[0];
+    const out = cleaned.split(".").map((p) => {
+      const n = parseInt(p, 10);
+      return Number.isFinite(n) ? n : 0;
+    });
+    while (out.length < 3) out.push(0);
+    return out;
+  };
+  const a = parts(current);
+  const b = parts(remote);
+  for (let i = 0; i < 3; i += 1) {
+    if (b[i] > a[i]) return true;
+    if (b[i] < a[i]) return false;
+  }
+  return false;
+}
+
+export function getUpdatePreferences() {
+  const p = latestStatus?.policy;
+  if (p) {
+    const hours = p.interval_unit === "days" ? p.interval_value * 24 : p.interval_value;
+    return {
+      mode: p.mode,
+      intervalUnit: p.interval_unit,
+      intervalValue: p.interval_value,
+      intervalHours: hours,
+      clockTime: p.clock_time,
+      clockPeriod: p.clock_period,
+      toastEnabled: p.toast_enabled,
+    };
+  }
+  return {
+    mode: "interval",
+    intervalUnit: "hours",
+    intervalValue: 6,
+    intervalHours: 6,
+    clockTime: "10:30",
+    clockPeriod: "day",
+    toastEnabled: true,
+  };
+}
+
+export function saveUpdatePreferences() {
+  return getUpdatePreferences();
+}
+
+export function getLatestReleaseSync() {
+  const latest = latestStatus?.state?.latest;
+  if (latest?.tag) {
+    return {
+      tag: latest.tag,
+      name: latest.name,
+      html_url: latest.html_url,
+      fetchedAt: latest.fetched_at,
+    };
+  }
+  const cached = readJson(UPDATE_LATEST_CACHE_KEY, null);
+  if (cached?.tag) {
+    return {
+      tag: cached.tag,
+      name: cached.name || cached.tag,
+      html_url: cached.html_url || "",
+      fetchedAt: cached.fetchedAt || 0,
+    };
+  }
+  return null;
+}
+
+export function getLastUpdateCheckAt() {
+  return Number(latestStatus?.state?.last_attempt_at || 0) || 0;
+}
+
+export function getLastUpdateCheckError() {
+  return String(latestStatus?.state?.last_error || "");
+}
+
+export function getUpdateCheckMeta() {
+  const prefs = getUpdatePreferences();
+  return {
+    lastAttemptAt: getLastUpdateCheckAt(),
+    lastError: getLastUpdateCheckError(),
+    frequency: {
+      mode: prefs.mode,
+      intervalUnit: prefs.intervalUnit,
+      intervalValue: prefs.intervalValue,
+      clockTime: prefs.clockTime,
+      clockPeriod: prefs.clockPeriod,
+    },
+  };
+}
+
+export function getNextUpdateCheckAt() {
+  const v = latestStatus?.next_due_at;
+  return v == null ? null : Number(v);
+}
+
+export async function refreshUpdateStatus() {
+  try {
+    const raw = await fetchJson("/api/v1/updates/status");
+    cacheLatest(normalizeStatus(raw));
+  } catch (err) {
+    // Tests / offline / older backends: keep local cache, do not throw.
+    console.warn("update status refresh failed", err);
+  }
+  return latestStatus;
+}
+
+export function checkLatestRelease(options = {}) {
+  if (checkPromise) return checkPromise;
+  checkPromise = (async () => {
+    try {
+      if (options.force || options.source === "manual" || options.source === "system") {
+        try {
+          // GET matches /api/v1/checkers/* manual recheck style (avoids proxies that block POST).
+          const raw = await fetchJson(
+            `/api/v1/updates/check?force=${options.force !== false ? "true" : "false"}&source=${encodeURIComponent(options.source || "manual")}`,
+          );
+          cacheLatest(normalizeStatus(raw));
+        } catch (err) {
+          console.warn("update check failed", err);
+        }
+      } else {
+        await refreshUpdateStatus();
+      }
+      return getLatestReleaseSync();
+    } finally {
+      checkPromise = null;
+    }
+  })();
+  return checkPromise;
+}
+
+function shouldShowToast(release, prefs) {
+  if (!prefs?.toastEnabled) return false;
+  if (!release?.tag) return false;
+  const dismissed = readJson(UPDATE_TOAST_DISMISSED_KEY, null);
+  if (dismissed?.tag === release.tag) return false;
+  const reminder = readJson(UPDATE_REMIND_AFTER_KEY, null);
+  if (reminder?.tag === release.tag && Number(reminder.until) > Date.now()) return false;
+  return true;
+}
+
+function showUpdateToast(release) {
+  if (!release || typeof document === "undefined") return;
+  if (!shouldShowToast(release, getUpdatePreferences())) return;
+  const dueWindow = `${release.tag}:${release.fetchedAt || 0}`;
+  if (storageGet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY) === dueWindow) return;
+  storageSet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY, dueWindow);
+
+  const existing = document.getElementById("ug-update-toast");
+  if (existing) existing.remove();
+
+  const root = document.createElement("div");
+  root.id = "ug-update-toast";
+  root.className = "toast toast-end toast-bottom z-50";
+  root.dataset.releaseTag = release.tag;
+  root.innerHTML = `
+    <div class="alert alert-info shadow-lg max-w-md">
+      <div class="flex flex-col gap-2 w-full">
+        <span class="font-medium">${escapeHtml(t("Update available: {{version}}", { version: release.tag }))}</span>
+        <div class="flex flex-wrap gap-2 items-center">
+          <a class="btn btn-sm btn-primary" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
+          <button type="button" class="btn btn-sm btn-ghost" data-update-action="skip">${escapeHtml(t("Skip this version"))}</button>
+          <div class="dropdown dropdown-top">
+            <button type="button" tabindex="0" class="btn btn-sm btn-ghost" data-update-action="remind-menu">${escapeHtml(t("Remind later"))}</button>
+            <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 w-40 p-2 shadow">
+              <li><button type="button" data-update-action="remind" data-hours="6">6 ${escapeHtml(t("hours"))}</button></li>
+              <li><button type="button" data-update-action="remind" data-hours="24">24 ${escapeHtml(t("hours"))}</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  root.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-update-action]");
+    if (!btn) return;
+    const action = btn.dataset.updateAction;
+    if (action === "skip") {
+      storageSet(
+        globalThis.localStorage,
+        UPDATE_TOAST_DISMISSED_KEY,
+        JSON.stringify({ tag: release.tag, dismissedAt: Date.now() }),
+      );
+      root.remove();
+    } else if (action === "remind") {
+      const hours = Number(btn.dataset.hours || 6);
+      storageSet(
+        globalThis.localStorage,
+        UPDATE_REMIND_AFTER_KEY,
+        JSON.stringify({ tag: release.tag, until: Date.now() + hours * 3600 * 1000 }),
+      );
+      storageSet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY, "");
+      root.remove();
+    }
+  });
+  document.body.append(root);
+}
+
 export function getFooterVersionText(config = {}) {
   const version = config.version ? `V${config.version}` : "";
   const productionMode = config.production_mode ?? "";
   const buildTime = config.build_time ?? "";
   const dbMode = config.db_mode ?? "";
-  const parts = [version, productionMode, buildTime, dbMode ? t("db: {{mode}}", { mode: dbMode }) : ""]
-    .filter((part) => part !== "" && part != null);
+  const parts = [
+    version,
+    productionMode,
+    buildTime,
+    dbMode ? t("db: {{mode}}", { mode: dbMode }) : "",
+  ].filter((part) => part !== "" && part != null);
   return parts.length ? parts.join(" - ") : t("Loading...");
 }
 
@@ -321,7 +390,7 @@ export function getFooterVersionHtml(config = {}) {
   if (!hasUpdate) return { text, html: escapeHtml(text), hasUpdate: false, latest: null };
   const title = t("New version {{version}} available", { version: latest.tag });
   const sup = `<a href="${escapeAttr(releaseUrl(latest))}" target="_blank" rel="noopener noreferrer" class="ug-update-hint no-underline hover:underline text-warning font-semibold ml-0.5" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"><sup>↑</sup></a>`;
-  const html = text.replace(/^(V[^\s-]+)/, (_, version) => `${escapeHtml(version)}${sup}`) || `${escapeHtml(text)}${sup}`;
+  const html = text.replace(/^(V[^\s-]+)/, (_, ver) => `${escapeHtml(ver)}${sup}`) || `${escapeHtml(text)}${sup}`;
   return { text, html, hasUpdate: true, latest };
 }
 
@@ -335,105 +404,6 @@ function paintFooter() {
   return true;
 }
 
-function showUpdateToast(release) {
-  if (!release || typeof document === "undefined") return;
-  const prefs = getUpdatePreferences();
-  if (!prefs.toastEnabled) return;
-  const dismissed = readJson(DISMISSED_TOAST_KEY, null);
-  const legacyDismissedTag = storageGet(globalThis.localStorage, LEGACY_SKIPPED_TAG_KEY);
-  if (dismissed?.tag === release.tag || legacyDismissedTag === release.tag) return;
-  const reminder = readJson(REMIND_AFTER_KEY, {});
-  if (reminder.tag === release.tag && Number(reminder.until) > Date.now()) return;
-  const dueWindow = `${release.tag}:${release.fetchedAt}`;
-  if (storageGet(globalThis.localStorage, TOAST_SHOWN_KEY) === dueWindow) return;
-
-  const existing = document.getElementById("ug-update-toast");
-  if (existing) existing.remove();
-  const toast = document.createElement("section");
-  toast.id = "ug-update-toast";
-  toast.dataset.releaseTag = release.tag;
-  toast.dataset.dueWindow = dueWindow;
-  toast.className = "fixed bottom-4 right-4 z-[12000] w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-warning/40 bg-base-100 p-4 shadow-xl";
-  toast.setAttribute("role", "status");
-  toast.setAttribute("aria-live", "polite");
-  toast.innerHTML = `
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <div class="font-semibold text-body">${escapeHtml(t("Update available: {{version}}", { version: release.tag }))}</div>
-      </div>
-      <button type="button" data-update-action="close" class="btn btn-ghost btn-xs btn-square" aria-label="${escapeAttr(t("Close"))}">×</button>
-    </div>
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <a class="btn btn-primary btn-sm" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
-      <button type="button" data-update-action="skip" class="btn btn-ghost btn-sm">${escapeHtml(t("Skip this version"))}</button>
-      <div class="dropdown dropdown-top">
-        <button type="button" data-update-action="remind-menu" class="btn btn-ghost btn-sm">${escapeHtml(t("Remind later"))} ▾ 6 ${escapeHtml(t("hours"))}</button>
-        <ul class="dropdown-content menu bg-base-100 rounded-box z-[12001] mb-1 w-36 border border-base-content/10 p-2 shadow-lg">
-          <li><button type="button" data-update-remind="1">${escapeHtml(t("1 hour"))}</button></li>
-          <li><button type="button" data-update-remind="6">${escapeHtml(t("6 hours"))}</button></li>
-          <li><button type="button" data-update-remind="24">${escapeHtml(t("1 day"))}</button></li>
-        </ul>
-      </div>
-    </div>`;
-  document.body.append(toast);
-  storageSet(globalThis.localStorage, TOAST_SHOWN_KEY, dueWindow);
-  if (!storageListenerInstalled && typeof window !== "undefined") {
-    storageListenerInstalled = true;
-    window.addEventListener("storage", (event) => {
-      const active = document.getElementById("ug-update-toast");
-      if (!active) return;
-      const tag = active.dataset.releaseTag;
-      if (event.key === DISMISSED_TOAST_KEY && event.newValue) {
-        try {
-          const dismissed = JSON.parse(event.newValue);
-          if (dismissed.tag === tag) active.remove();
-        } catch { /* ignore malformed cross-tab data */ }
-      }
-      if (event.key === LEGACY_SKIPPED_TAG_KEY && event.newValue === tag) active.remove();
-      if (event.key === TOAST_SHOWN_KEY && event.newValue?.startsWith(`${tag}:`)) active.remove();
-      if (event.key === PREFS_KEY && event.newValue) {
-        try {
-          if (JSON.parse(event.newValue).toastEnabled === false) active.remove();
-        } catch { /* ignore malformed cross-tab data */ }
-      }
-      if (event.key === REMIND_AFTER_KEY && event.newValue) {
-        try {
-          const reminder = JSON.parse(event.newValue);
-          if (reminder.tag === tag) active.remove();
-        } catch { /* ignore malformed cross-tab data */ }
-      }
-    });
-  }
-
-  toast.addEventListener("click", (event) => {
-    const remind = event.target.closest("[data-update-remind]");
-    if (remind) {
-      const hours = Number(remind.dataset.updateRemind);
-      storageSet(globalThis.localStorage, REMIND_AFTER_KEY, JSON.stringify({
-        tag: release.tag,
-        until: Date.now() + hours * 60 * 60 * 1000,
-      }));
-      storageSet(globalThis.localStorage, TOAST_SHOWN_KEY, "");
-      toast.remove();
-      if (reminderTimer) clearTimeout(reminderTimer);
-      reminderTimer = setTimeout(() => {
-        const current = getLatestReleaseSync();
-        if (current?.tag === release.tag) showUpdateToast(current);
-      }, hours * 60 * 60 * 1000);
-      return;
-    }
-    const action = event.target.closest("[data-update-action]")?.dataset.updateAction;
-    if (action === "skip") {
-      storageSet(globalThis.localStorage, DISMISSED_TOAST_KEY, JSON.stringify({ tag: release.tag, dismissedAt: Date.now() }));
-      toast.remove();
-    } else if (action === "close") {
-      toast.remove();
-    } else if (action === "remind-menu") {
-      toast.querySelector(".dropdown")?.classList.toggle("dropdown-open");
-    }
-  });
-}
-
 function handleReleaseKnown(release) {
   if (!release) return;
   paintFooter();
@@ -442,10 +412,10 @@ function handleReleaseKnown(release) {
   }
 }
 
-/**
- * Paint the footer from cache immediately, then perform a due check asynchronously.
- * Normal page navigation never bypasses the configured interval.
- */
+export function refreshUpdateUi() {
+  paintFooter();
+}
+
 export function applyFooterVersion(config = {}, root = typeof document !== "undefined" ? document : null) {
   if (!root) return false;
   lastFooter = { config, root };
@@ -455,7 +425,8 @@ export function applyFooterVersion(config = {}, root = typeof document !== "unde
   }
   const ok = paintFooter();
   handleReleaseKnown(getLatestReleaseSync());
-  checkLatestRelease().then(handleReleaseKnown);
+  // Soft: never reject — tests and offline hosts must not break page start.
+  checkLatestRelease().then(handleReleaseKnown).catch(() => {});
   return ok;
 }
 
@@ -466,10 +437,14 @@ export function getVersionUpdateSuperscript(currentVersion) {
   return `<a href="${escapeAttr(releaseUrl(latest))}" target="_blank" rel="noopener noreferrer" class="ug-update-hint no-underline hover:underline text-warning font-semibold ml-0.5" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"><sup>↑</sup></a>`;
 }
 
-/** Caption displayed on its own line under System → Application → Version. */
 export function getVersionUpdateCaption(currentVersion) {
   const latest = getLatestReleaseSync();
   if (!latest || !currentVersion || !isNewerVersion(currentVersion, latest.tag)) return "";
   const label = t("Update available — {{version}}", { version: latest.tag });
   return `<div class="mt-1 text-caption text-warning font-semibold"><a href="${escapeAttr(releaseUrl(latest))}" target="_blank" rel="noopener noreferrer" class="hover:underline">${escapeHtml(label)}</a></div>`;
+}
+
+export async function initUpdateChecks(config = {}) {
+  await refreshUpdateStatus();
+  applyFooterVersion(config);
 }

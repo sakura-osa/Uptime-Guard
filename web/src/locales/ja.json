@@ -1820,14 +1820,14 @@
   "No release check completed yet": "更新確認はまだ実行されていません",
   "Checking for updates…": "更新を確認しています…",
   "Unable to check for updates": "更新を確認できません",
-  "Update available: {{version}}": "更新があります：{{version}}",
+  "Update available: {{version}}": "アップデートあり: {{version}}",
   "Skip this version": "このバージョンをスキップ",
   "Don't notify for this version": "このバージョンについて通知しない",
   "Remind later": "後で通知",
   "1 hour": "1 時間",
   "6 hours": "6 時間",
   "1 day": "1 日",
-  "Update available — {{version}}": "更新があります — {{version}}",
+  "Update available — {{version}}": "アップデートあり — {{version}}",
   "Release Notes": "リリースノート",
   "Last attempted: {{time}}": "前回の試行：{{time}}",
   "No release check attempted yet": "リリース確認はまだ実行されていません",
@@ -1853,5 +1853,6 @@
   "Update check time": "更新確認の時刻",
   "Update check period": "更新確認の周期",
   "{{last}} · {{next}}": "{{last}} · {{next}}",
-  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}"
+  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}",
+  "Update available": "アップデートがあります"
 }
