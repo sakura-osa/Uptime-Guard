@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from app.core.build_info import resolve_build_info
@@ -12,6 +13,7 @@ from app.db.database import AsyncSessionLocal
 from app.services.settings_admin import patch_settings_namespace
 from app.updates.due import interval_hours, is_check_due, next_clock_after
 from app.updates.github import fetch_latest_release
+from app.core import schedule_rules as sr
 
 log = get_logger(__name__)
 
@@ -29,7 +31,8 @@ def _lock():
 
 def _default_prefs() -> dict[str, Any]:
     return {
-        "mode": "interval",
+        "mode": "cron",
+        "cron": "0 2 * * *",
         "interval_value": 6,
         "interval_unit": "hours",
         "clock_time": "10:30",
@@ -51,8 +54,35 @@ def normalize_prefs(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         return base
     mode = str(raw.get("mode") or base["mode"]).lower()
-    if mode not in ("interval", "clock", "system"):
-        mode = "interval"
+    if mode not in ("cron", "system"):
+        mode = "cron"
+        if not raw.get("cron"):
+            legacy_unit = str(raw.get("interval_unit") or "hours").lower()
+            legacy_value = raw.get("interval_value", 6)
+            try:
+                legacy_value = int(legacy_value)
+            except (TypeError, ValueError):
+                legacy_value = 6
+            if legacy_unit == "days":
+                legacy_value = max(1, min(30, legacy_value))
+                raw = {**raw, "cron": "0 2 */%d * *" % legacy_value}
+            else:
+                legacy_value = max(1, min(168, legacy_value))
+                raw = {**raw, "cron": ("0 */%d * * *" % legacy_value) if legacy_value <= 23 and 24 % legacy_value == 0 else "0 2 * * *"}
+            if str(raw.get("mode") or "").lower() == "clock":
+                clock_time = str(raw.get("clock_time") or "10:30")
+                hour, minute = (clock_time.split(":") + ["0"])[:2]
+                period = str(raw.get("clock_period") or "day").lower()
+                try:
+                    hm = "%d %d" % (max(0, min(23, int(hour))), max(0, min(59, int(minute))))
+                except (TypeError, ValueError):
+                    hm = "10 30"
+                if period == "week":
+                    raw = {**raw, "cron": hm + " * * 0"}
+                elif period == "month":
+                    raw = {**raw, "cron": hm + " 1 * *"}
+                else:
+                    raw = {**raw, "cron": hm + " * * *"}
     unit = str(raw.get("interval_unit") or base["interval_unit"]).lower()
     if unit not in ("hours", "days"):
         unit = "hours"
@@ -74,8 +104,15 @@ def normalize_prefs(raw: Any) -> dict[str, Any]:
     else:
         toast = bool(toast)
     clock_time = str(raw.get("clock_time") or base["clock_time"]).strip() or "10:30"
+    cron = str(raw.get("cron") or base["cron"]).strip() or base["cron"]
+    if mode == "cron":
+        try:
+            cron = sr.validate_cron_expression(cron, check_interval=True)
+        except sr.ScheduleRuleError:
+            cron = base["cron"]
     return {
         "mode": mode,
+        "cron": cron,
         "interval_value": value,
         "interval_unit": unit,
         "clock_time": clock_time,
@@ -138,12 +175,15 @@ def _next_due_ms(prefs: dict[str, Any], state: dict[str, Any]) -> int | None:
     if mode == "system":
         return None
     last = int(state.get("last_attempt_at") or 0)
-    if mode == "clock":
-        return next_clock_after(last, prefs["clock_time"], prefs["clock_period"])
-    hours = interval_hours(prefs)
     if last <= 0:
         return int(time.time() * 1000)
-    return last + hours * 3600 * 1000
+    try:
+        cron = sr.validate_cron_expression(str(prefs.get("cron") or "0 2 * * *"), check_interval=True)
+        last_dt = datetime.fromtimestamp(last / 1000.0, tz=timezone.utc)
+        nxt = sr.next_trigger(cron, last_dt)
+    except (sr.ScheduleRuleError, ValueError, OSError):
+        return None
+    return None if nxt is None else int(nxt.timestamp() * 1000)
 
 
 def get_update_status() -> dict[str, Any]:

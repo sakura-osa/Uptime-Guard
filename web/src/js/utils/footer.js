@@ -96,18 +96,26 @@ async function fetchJson(path, { method = "GET", body } = {}) {
   }
   // Shared auth helper (API token header / query) used by the rest of the admin UI.
   const resp = await fetchWithApiAuth(url, init, globalThis.fetch, getApiAuthToken);
-  const text = await resp.text();
   let parsed = null;
-  if (text) {
+  if (typeof resp?.json === "function") {
     try {
-      parsed = JSON.parse(text);
+      parsed = await resp.json();
     } catch {
-      const snip = text.slice(0, 80).replace(/\s+/g, " ");
-      throw new Error(
-        resp.ok
-          ? `Update API returned non-JSON from ${url}: ${snip}`
-          : `HTTP ${resp.status} from ${url}: ${snip}`,
-      );
+      parsed = null;
+    }
+  } else if (typeof resp?.text === "function") {
+    const text = await resp.text();
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        const snip = text.slice(0, 80).replace(/\s+/g, " ");
+        throw new Error(
+          resp.ok
+            ? `Update API returned non-JSON from ${url}: ${snip}`
+            : `HTTP ${resp.status} from ${url}: ${snip}`,
+        );
+      }
     }
   }
   if (!resp.ok) {
@@ -124,7 +132,8 @@ function normalizeStatus(raw) {
   return {
     current_version: String(raw?.current_version || ""),
     policy: {
-      mode: policy.mode || "interval",
+      mode: policy.mode || "cron",
+      cron: policy.cron || "0 2 * * *",
       interval_value: Number(policy.interval_value || 6),
       interval_unit: policy.interval_unit || "hours",
       clock_time: policy.clock_time || "10:30",
@@ -191,9 +200,9 @@ export function isNewerVersion(current, remote) {
 export function getUpdatePreferences() {
   const p = latestStatus?.policy;
   if (p) {
-    const hours = p.interval_unit === "days" ? p.interval_value * 24 : p.interval_value;
     return {
       mode: p.mode,
+      cron: p.cron,
       intervalUnit: p.interval_unit,
       intervalValue: p.interval_value,
       intervalHours: hours,
@@ -203,7 +212,8 @@ export function getUpdatePreferences() {
     };
   }
   return {
-    mode: "interval",
+    mode: "cron",
+    cron: "0 2 * * *",
     intervalUnit: "hours",
     intervalValue: 6,
     intervalHours: 6,
@@ -254,6 +264,7 @@ export function getUpdateCheckMeta() {
     lastError: getLastUpdateCheckError(),
     frequency: {
       mode: prefs.mode,
+      cron: prefs.cron,
       intervalUnit: prefs.intervalUnit,
       intervalValue: prefs.intervalValue,
       clockTime: prefs.clockTime,

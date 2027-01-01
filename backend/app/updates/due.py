@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from app.core import schedule_rules as sr
+
 
 def _parse_clock_time(value: str) -> tuple[int, int]:
     raw = (value or "10:30").strip()
@@ -81,9 +83,24 @@ def is_check_due(prefs: dict[str, Any], state: dict[str, Any], *, force: bool = 
         return source in ("system", "manual")
     last = int(state.get("last_attempt_at") or 0)
     now_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000)
-    if mode == "clock":
-        due_at = next_clock_after(last, str(prefs.get("clock_time") or "10:30"), str(prefs.get("clock_period") or "day"))
-        return now_ms >= due_at
+    if mode in ("cron", "clock"):
+        if mode == "clock":
+            due_at = next_clock_after(last, str(prefs.get("clock_time") or "10:30"), str(prefs.get("clock_period") or "day"))
+            return now_ms >= due_at
+        if last <= 0:
+            return True
+        try:
+            cron = sr.validate_cron_expression(str(prefs.get("cron") or "0 2 * * *"), check_interval=True)
+        except sr.ScheduleRuleError:
+            return False
+        last_dt = datetime.fromtimestamp(last / 1000.0, tz=timezone.utc)
+        next_at = sr.next_trigger(cron, last_dt)
+        return next_at is not None and now_ms >= int(next_at.timestamp() * 1000)
+    if mode == "interval":
+        hours = interval_hours(prefs)
+        if last <= 0:
+            return True
+        return (now_ms - last) >= hours * 3600 * 1000
     # interval
     hours = interval_hours(prefs)
     if last <= 0:

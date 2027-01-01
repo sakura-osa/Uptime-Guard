@@ -49,6 +49,20 @@ def test_force_always_due():
     prefs = {"mode": "system"}
     assert is_check_due(prefs, {}, force=True, source="task") is True
 
+def test_cron_mode_due_after_next_trigger():
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            base = datetime(2027, 1, 15, 11, 0, 0)
+            if tz is not None:
+                return base.replace(tzinfo=tz)
+            return base
+
+    prefs = {"mode": "cron", "cron": "0 */2 * * *"}
+    last = int(datetime(2027, 1, 15, 8, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    with patch("app.updates.due.datetime", FixedDatetime):
+        assert is_check_due(prefs, {"last_attempt_at": last}, source="task") is True
+
 
 def test_next_clock_after_future_slot_today():
     class FixedDatetime(datetime):

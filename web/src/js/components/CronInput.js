@@ -9,10 +9,22 @@ import { describeScheduleError } from "../utils/scheduleErrors.js";
 
 /** Presets offered next to the expression; choosing one only fills the expression field. */
 export const CRON_PRESETS = [
+  { value: "* * * * *", label: () => t("Every minute") },
+  { value: "*/5 * * * *", label: () => t("Every 5 minutes") },
+  { value: "0 * * * *", label: () => t("Every hour") },
+  { value: "0 */2 * * *", label: () => t("Every 2 hours") },
   { value: "0 2 * * *", label: () => t("Daily at 02:00") },
-  { value: "0 3 * * 0", label: () => t("Weekly, Sunday 03:00") },
-  { value: "0 */6 * * *", label: () => t("Every 6 hours") },
-  { value: "0 4 1 * *", label: () => t("Monthly, 1st at 04:00") },
+  { value: "30 3 * * *", label: () => t("Daily at 03:30") },
+  { value: "0 8,20 * * *", label: () => t("Daily at 08:00 and 20:00") },
+  { value: "0 9 * * 1-5", label: () => t("Weekdays at 09:00") },
+  { value: "0 9-17 * * 1-5", label: () => t("Weekdays hourly from 09:00 to 17:00") },
+  { value: "*/15 9-17 * * 1-5", label: () => t("Weekdays every 15 minutes from 09:00 to 17:45") },
+  { value: "0 0 * * 0", label: () => t("Weekly, Sunday 00:00") },
+  { value: "0 10 * * 6,0", label: () => t("Weekends at 10:00") },
+  { value: "0 0 1 * *", label: () => t("Monthly, 1st at 00:00") },
+  { value: "0 0 1,15 * *", label: () => t("Monthly, 1st and 15th at 00:00") },
+  { value: "0 0 1 1,4,7,10 *", label: () => t("Quarterly, 1st at 00:00") },
+  { value: "0 0 1 1 *", label: () => t("Yearly, January 1 at 00:00") },
 ];
 
 const CUSTOM = "";

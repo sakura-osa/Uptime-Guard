@@ -756,34 +756,20 @@
                 <!-- Each mode is a full-width block so radios never sit side-by-side when sub-rows hide. -->
                 <div class="w-full min-w-0">
                   <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
-                    <input type="radio" name="ui.update_check.mode" value="interval" class="radio radio-sm shrink-0" checked />
-                    <span class="text-caption" data-i18n="On a schedule">On a schedule</span>
+                    <input type="radio" name="ui.update_check.mode" value="cron" class="radio radio-sm shrink-0" checked />
+                    <span class="text-caption" data-i18n="Schedule (Cron)">Schedule (Cron)</span>
                   </label>
-                  <div id="update-interval-row" class="flex flex-wrap items-center gap-2 pl-8 pb-1 min-h-9">
-                    <span class="text-caption" data-i18n="every">every</span>
-                    <input id="update-interval-value" name="ui.update_check.interval_value" type="number" min="1" max="168" step="1" value="6"
-                      class="input input-bordered input-sm w-20" aria-label="Update interval value" />
-                    <select id="update-interval-unit" name="ui.update_check.interval_unit" class="select select-bordered select-sm w-28" aria-label="Update interval unit">
-                      <option value="hours" data-i18n="hours">hours</option>
-                      <option value="days" data-i18n="days">days</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="w-full min-w-0">
-                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
-                    <input type="radio" name="ui.update_check.mode" value="clock" class="radio radio-sm shrink-0" />
-                    <span class="text-caption" data-i18n="At a fixed time">At a fixed time</span>
-                  </label>
-                  <div id="update-clock-row" class="flex flex-wrap items-center gap-2 pl-8 pb-1 min-h-9 hidden">
-                    <input id="update-clock-time" name="ui.update_check.clock_time" type="time" value="10:30"
-                      class="input input-bordered input-sm w-32" aria-label="Update check time" />
-                    <span class="text-caption" data-i18n="every">every</span>
-                    <select id="update-clock-period" name="ui.update_check.clock_period" class="select select-bordered select-sm w-28" aria-label="Update check period">
-                      <option value="day" data-i18n="day">day</option>
-                      <option value="week" data-i18n="week">week</option>
-                      <option value="month" data-i18n="month">month</option>
-                    </select>
+                  <div id="update-cron-row" class="flex flex-col gap-1 pl-8 pb-1 min-h-9">
+                    <div class="flex flex-col sm:flex-row flex-wrap gap-2">
+                      <select id="update-cron-preset" class="select select-bordered select-sm w-full sm:w-auto"
+                        aria-label="Cron preset"></select>
+                      <input id="update-cron" name="ui.update_check.cron" type="text" value="0 2 * * *"
+                        class="input input-bordered input-sm font-mono w-full sm:grow sm:min-w-40" spellcheck="false"
+                        autocomplete="off" placeholder="0 2 * * *" aria-label="Cron expression" />
+                    </div>
+                    <p id="update-cron-preview" class="text-caption text-muted hidden"></p>
+                    <p id="update-cron-error" class="text-caption text-error hidden" role="alert"></p>
+                    <p id="update-cron-warn" class="text-caption text-warning hidden"></p>
                   </div>
                 </div>
 

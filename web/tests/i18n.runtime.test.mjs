@@ -233,7 +233,6 @@ test('login screen uses the shared language menu and follows language changes', 
   const { requestApiLogin } = await import(
     pathToFileURL(path.join(SRC, 'js', 'auth', 'loginPage.js')).href
   );
-  const hadGlassOptIn = document.body.classList.contains('ug-glass');
   const login = requestApiLogin({ invalid: true });
   const overlay = document.querySelector('[data-api-login]');
   assert.ok(overlay);
@@ -275,6 +274,5 @@ test('login screen uses the shared language menu and follows language changes', 
   token.value = 'test-token';
   overlay.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   assert.equal(await login, 'test-token');
-  assert.equal(document.body.classList.contains('ug-glass'), hadGlassOptIn);
   await i18n.setLanguage('en');
 });

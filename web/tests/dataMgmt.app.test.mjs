@@ -735,8 +735,15 @@ test('the policy page has a Cron schedule with a preview for backups and for cle
   assert.equal($('dm-pol-cleanup-cron').value, '30 3 * * *');
   assert.match($('dm-pol-backup-preview').textContent, /Next runs: .* · .* · /);
   assert.equal($('dm-pol-backup-preset').value, '0 2 * * *'); // matches the "Daily at 02:00" preset
-  assert.equal($('dm-pol-cleanup-preset').value, '');          // custom
-  assert.ok([...$('dm-pol-backup-preset').options].length >= 5);
+  assert.equal($('dm-pol-cleanup-preset').value, '30 3 * * *'); // matches the daily 03:30 preset
+  const expectedPresets = [
+    '', '* * * * *', '*/5 * * * *', '0 * * * *', '0 */2 * * *', '0 2 * * *',
+    '30 3 * * *', '0 8,20 * * *', '0 9 * * 1-5', '0 9-17 * * 1-5',
+    '*/15 9-17 * * 1-5', '0 0 * * 0', '0 10 * * 6,0', '0 0 1 * *',
+    '0 0 1,15 * *', '0 0 1 1,4,7,10 *', '0 0 1 1 *',
+  ];
+  assert.deepEqual([...$('dm-pol-backup-preset').options].map((option) => option.value), expectedPresets);
+  assert.deepEqual([...$('dm-pol-cleanup-preset').options].map((option) => option.value), expectedPresets);
   assert.equal(doc.getElementById('dm-pol-interval'), null);   // the old "every N hours" field is gone
 });
 
@@ -767,12 +774,12 @@ test('a preset fills the Cron field and saves it', async () => {
   app.setView('policy');
   await settle();
   calls.length = 0;
-  $('dm-pol-backup-preset').value = '0 3 * * 0';
+  $('dm-pol-backup-preset').value = '0 8,20 * * *';
   $('dm-pol-backup-preset').dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }));
   await settle();
   await settle();
-  assert.equal($('dm-pol-backup-cron').value, '0 3 * * 0');
-  assert.equal(JSON.parse(putCalls().at(-1).init.body).backup.cron, '0 3 * * 0');
+  assert.equal($('dm-pol-backup-cron').value, '0 8,20 * * *');
+  assert.equal(JSON.parse(putCalls().at(-1).init.body).backup.cron, '0 8,20 * * *');
 });
 
 test('an invalid Cron shows the localized reason and is not saved; a high-frequency one shows a warning', async () => {

@@ -193,7 +193,8 @@ def default_settings() -> dict[str, Any]:
             # Browser-facing policy is stored server-side; the backend task
             # honors interval/clock. toast_enabled only gates the admin toast.
             "update_check": {
-                "mode": "interval",
+                "mode": "cron",
+                "cron": "0 2 * * *",
                 "interval_value": 6,
                 "interval_unit": "hours",
                 "clock_time": "10:30",

@@ -34,6 +34,8 @@ import {
 } from "../components/StatusBarDensityControl.js";
 
 import { escapeHTML } from "../utils/html.js";
+import { mountCronInput } from "../components/CronInput.js";
+import { fetchWithApiAuth } from "../api/apiAuth.js";
 
 import {
   applyPersistedTheme,
@@ -1228,6 +1230,20 @@ export function createSettingsApp(options = {}) {
     const ns =
       OPS_CARD_NS[name] || "scheduler";
 
+    if (ns === "ui") {
+      const cronMode = document.querySelector('input[name="ui.update_check.mode"]:checked')?.value === "cron";
+      if (cronMode && updateCronMount) {
+        await updateCronMount.flush();
+        if (!updateCronMount.isValid()) {
+          dirtyOpsCards.add(name);
+          toast(
+            el("update-cron-error")?.textContent || t("Invalid Cron expression."),
+            "error",
+          );
+          return;
+        }
+      }
+    }
 
     const body =
       collectNamespaceFromForm(ns);
@@ -2336,30 +2352,55 @@ export function createSettingsApp(options = {}) {
 
   /** Re-paint Updates card status (and control values) after language change. */
   let paintUpdateSettingsStatus = () => {};
+  let updateCronMount = null;
 
   function bindUpdateSettings() {
-    const interval = el("update-interval-value");
-    const intervalUnit = el("update-interval-unit");
-    const intervalRow = el("update-interval-row");
-    const clockRow = el("update-clock-row");
-    const clockTime = el("update-clock-time");
-    const clockPeriod = el("update-clock-period");
+    const cronInput = el("update-cron");
+    const cronPreset = el("update-cron-preset");
+    const cronRow = el("update-cron-row");
     const toast = el("update-toast-enabled");
     const checkButton = el("update-check-now");
     const status = el("update-check-status");
     const modeRadios = [...(document.querySelectorAll('input[name="ui.update_check.mode"]') || [])];
-    if (!interval || !intervalUnit || !toast || !checkButton || !modeRadios.length) return;
+    if (!cronInput || !toast || !checkButton || !modeRadios.length) return;
 
-    const selectedMode = () => modeRadios.find((r) => r.checked)?.value || "interval";
+    const selectedMode = () => modeRadios.find((r) => r.checked)?.value || "cron";
 
     const syncModeUi = (mode) => {
-      if (intervalRow) intervalRow.classList.toggle("hidden", mode !== "interval");
-      if (clockRow) clockRow.classList.toggle("hidden", mode !== "clock");
-      interval.disabled = mode !== "interval";
-      intervalUnit.disabled = mode !== "interval";
-      if (clockTime) clockTime.disabled = mode !== "clock";
-      if (clockPeriod) clockPeriod.disabled = mode !== "clock";
+      if (cronRow) cronRow.classList.toggle("hidden", mode !== "cron");
+      cronInput.disabled = mode !== "cron";
+      if (cronPreset) cronPreset.disabled = mode !== "cron";
     };
+
+    updateCronMount = mountCronInput({
+      input: cronInput,
+      preset: cronPreset,
+      previewEl: el("update-cron-preview"),
+      errorEl: el("update-cron-error"),
+      warningEl: el("update-cron-warn"),
+      preview: async (cron, signal) => {
+        const base = String(apiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
+        const res = await fetchWithApiAuth(`${base}/api/v1/config/schedule-rules/preview`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "cron_window",
+            expression: cron,
+            duration_minutes: 1,
+          }),
+          signal,
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = {};
+        }
+        if (data && Object.prototype.hasOwnProperty.call(data, "valid")) return data;
+        if (!res.ok) return { valid: false, errors: [{ code: "cron_syntax_invalid" }], next: [], warnings: [] };
+        return { valid: true, next: Array.isArray(data?.next) ? data.next : [], warnings: [], errors: [] };
+      },
+    });
 
     const formatWhen = (ms) => {
       try {
@@ -2395,10 +2436,6 @@ export function createSettingsApp(options = {}) {
         syncModeUi(selectedMode());
       });
     }
-    intervalUnit.addEventListener("change", () => {
-      interval.max = intervalUnit.value === "days" ? "30" : "168";
-    });
-
     checkButton.addEventListener("click", async () => {
       checkButton.disabled = true;
       status.textContent = t("Checking for updates…");
@@ -2440,6 +2477,9 @@ export function createSettingsApp(options = {}) {
         if (service?.getUpdatesStatus) {
           const raw = await service.getUpdatesStatus();
           applyUpdateStatusSnapshot?.(raw);
+          if (raw?.policy?.cron) {
+            await updateCronMount?.setValue(raw.policy.cron);
+          }
         } else {
           await refreshUpdateStatus?.();
         }

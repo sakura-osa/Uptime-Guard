@@ -14,27 +14,29 @@ def test_defaults_include_update_check_policy_and_state():
     ui = default_settings()["ui"]
     assert "update_check" in ui
     assert "update_check_state" in ui
-    assert ui["update_check"]["mode"] == "interval"
-    assert ui["update_check"]["interval_value"] == 6
-    assert ui["update_check"]["interval_unit"] == "hours"
+    assert ui["update_check"]["mode"] == "cron"
+    assert ui["update_check"]["cron"] == "0 2 * * *"
     assert ui["update_check"]["toast_enabled"] is True
     assert ui["update_check_state"]["last_attempt_at"] == 0
     assert ui["update_check_state"]["latest"]["tag"] == ""
 
 
 def test_normalize_prefs_clamps_and_defaults():
+    p = normalize_prefs({"mode": "cron", "cron": "*/15 * * * *"})
+    assert p["mode"] == "cron"
+    assert p["cron"] == "*/15 * * * *"
     p = normalize_prefs({"mode": "nope", "interval_unit": "hours", "interval_value": 500})
-    assert p["mode"] == "interval"
+    assert p["mode"] == "cron"
     assert p["interval_value"] == 168
     p = normalize_prefs({"mode": "clock", "interval_unit": "days", "interval_value": 40})
-    assert p["mode"] == "clock"
+    assert p["mode"] == "cron"
     assert p["interval_value"] == 30
     p = normalize_prefs({"toast_enabled": "false"})
     assert p["toast_enabled"] is False
     p = normalize_prefs({"toast_enabled": "yes"})
     assert p["toast_enabled"] is True
     p = normalize_prefs(None)
-    assert p["mode"] == "interval"
+    assert p["mode"] == "cron"
     assert p["clock_time"] == "10:30"
 
 

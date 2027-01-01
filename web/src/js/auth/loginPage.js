@@ -31,6 +31,7 @@ export function requestApiLogin({ invalid = false, onRememberChoice } = {}) {
   if (!doc?.body) return Promise.resolve("");
 
   if (activeLogin) {
+    doc.body.classList.add("ug-glass");
     if (invalid) activeLogin.setError("Invalid API access token. Please check and try again.");
     return activeLogin.promise;
   }
@@ -169,7 +170,8 @@ export function requestApiLogin({ invalid = false, onRememberChoice } = {}) {
 
     onRememberChoice?.(remember.checked);
     overlay.remove();
-    if (!hadGlassOptIn) doc.body.classList.remove("ug-glass");
+    if (hadGlassOptIn) doc.body.classList.add("ug-glass");
+    else doc.body.classList.remove("ug-glass");
     stopLanguageChange();
     destroyLanguageMenu(languageMenu);
     const current = activeLogin;

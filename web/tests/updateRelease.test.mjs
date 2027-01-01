@@ -33,14 +33,11 @@ test("toast mute keys live in constants.js (browser-local only)", () => {
 test("Settings Updates form binds policy fields to ui.update_check.*", async () => {
   const html = await readFile(new URL("../src/admin.html", import.meta.url), "utf8");
   assert.match(html, /name="ui\.update_check\.mode"/);
-  assert.match(html, /name="ui\.update_check\.interval_value"/);
-  assert.match(html, /name="ui\.update_check\.interval_unit"/);
-  assert.match(html, /name="ui\.update_check\.clock_time"/);
-  assert.match(html, /name="ui\.update_check\.clock_period"/);
+  assert.match(html, /name="ui\.update_check\.cron"/);
   assert.match(html, /name="ui\.update_check\.toast_enabled"/);
   assert.match(html, /id="ops-card-update"/);
-  assert.match(html, /id="update-interval-row"/);
-  assert.match(html, /id="update-clock-row"/);
+  assert.match(html, /id="update-cron-row"/);
+  assert.match(html, /id="update-cron-preset"/);
 });
 
 test("footer no longer calls GitHub releases API directly", async () => {
