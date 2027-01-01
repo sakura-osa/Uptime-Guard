@@ -29,6 +29,7 @@ let latestStatus = null;
 let checkPromise = null;
 let lastFooter = null;
 let languageHooked = false;
+let reminderTimer = null;
 
 function storageGet(store, key) {
   try {
@@ -200,6 +201,7 @@ export function isNewerVersion(current, remote) {
 export function getUpdatePreferences() {
   const p = latestStatus?.policy;
   if (p) {
+    const hours = p.interval_unit === "days" ? p.interval_value * 24 : p.interval_value;
     return {
       mode: p.mode,
       cron: p.cron,
@@ -324,9 +326,31 @@ function shouldShowToast(release, prefs) {
   return true;
 }
 
+function scheduleReminderToast(release, until) {
+  if (reminderTimer !== null) clearTimeout(reminderTimer);
+  const delay = Math.max(0, until - Date.now());
+  reminderTimer = setTimeout(() => {
+    reminderTimer = null;
+    if (Date.now() < until) {
+      scheduleReminderToast(release, until);
+      return;
+    }
+    const latest = getLatestReleaseSync();
+    if (latest?.tag === release.tag) handleReleaseKnown(latest);
+  }, Math.min(delay, 2_147_483_647));
+  reminderTimer?.unref?.();
+}
+
 function showUpdateToast(release) {
   if (!release || typeof document === "undefined") return;
-  if (!shouldShowToast(release, getUpdatePreferences())) return;
+  const prefs = getUpdatePreferences();
+  if (!prefs?.toastEnabled) return;
+  const reminder = readJson(UPDATE_REMIND_AFTER_KEY, null);
+  if (reminder?.tag === release.tag && Number(reminder.until) > Date.now()) {
+    scheduleReminderToast(release, Number(reminder.until));
+    return;
+  }
+  if (!shouldShowToast(release, prefs)) return;
   const dueWindow = `${release.tag}:${release.fetchedAt || 0}`;
   if (storageGet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY) === dueWindow) return;
   storageSet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY, dueWindow);
@@ -338,21 +362,39 @@ function showUpdateToast(release) {
   root.id = "ug-update-toast";
   root.className = "toast toast-end toast-bottom z-50";
   root.dataset.releaseTag = release.tag;
+  root.setAttribute("role", "status");
+  root.setAttribute("aria-live", "polite");
   root.innerHTML = `
-    <div class="alert alert-info shadow-lg max-w-md">
-      <div class="flex flex-col gap-2 w-full">
-        <span class="font-medium">${escapeHtml(t("Update available: {{version}}", { version: release.tag }))}</span>
-        <div class="flex flex-wrap gap-2 items-center">
-          <a class="btn btn-sm btn-primary" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
-          <button type="button" class="btn btn-sm btn-ghost" data-update-action="skip">${escapeHtml(t("Skip this version"))}</button>
-          <div class="dropdown dropdown-top">
-            <button type="button" tabindex="0" class="btn btn-sm btn-ghost" data-update-action="remind-menu">${escapeHtml(t("Remind later"))}</button>
-            <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-10 w-40 p-2 shadow">
+    <div class="alert max-w-md border border-base-300 bg-base-100 text-base-content shadow-lg">
+      <div class="flex w-full items-start gap-3">
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <span class="font-medium">${escapeHtml(t("Update available: {{version}}", { version: release.tag }))}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <a class="btn btn-sm btn-primary" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
+            <button type="button" class="btn btn-sm btn-ghost" data-update-action="skip">${escapeHtml(t("Skip this version"))}</button>
+            <div class="dropdown dropdown-top">
+              <button type="button" tabindex="0" class="btn btn-sm btn-ghost" data-update-action="remind-menu">${escapeHtml(t("Remind later"))}</button>
+              <ul tabindex="0" class="dropdown-content menu rounded-box z-10 w-56 border border-base-300 bg-base-100 p-2 text-base-content shadow-lg">
               <li><button type="button" data-update-action="remind" data-hours="6">6 ${escapeHtml(t("hours"))}</button></li>
+              <li><button type="button" data-update-action="remind" data-hours="12">12 ${escapeHtml(t("hours"))}</button></li>
               <li><button type="button" data-update-action="remind" data-hours="24">24 ${escapeHtml(t("hours"))}</button></li>
-            </ul>
+                <li class="menu-title">${escapeHtml(t("Custom hours"))}</li>
+                <li class="px-2 py-1">
+                  <input type="number" min="1" step="1" inputmode="numeric" data-update-hours
+                    class="input input-bordered input-sm w-full bg-base-100 text-base-content"
+                    aria-label="${escapeAttr(t("Reminder hours"))}" placeholder="${escapeAttr(t("hours"))}" />
+                  <span class="mt-1 hidden text-caption text-error" data-update-reminder-error role="alert"></span>
+                </li>
+                <li><button type="button" data-update-action="remind-custom">${escapeHtml(t("Remind me"))}</button></li>
+              </ul>
+            </div>
           </div>
         </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0 text-base-content"
+          data-update-action="close" aria-label="${escapeAttr(t("Close"))}" title="${escapeAttr(t("Close"))}">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>
+        </button>
       </div>
     </div>`;
   root.addEventListener("click", (ev) => {
@@ -366,15 +408,46 @@ function showUpdateToast(release) {
         JSON.stringify({ tag: release.tag, dismissedAt: Date.now() }),
       );
       root.remove();
-    } else if (action === "remind") {
-      const hours = Number(btn.dataset.hours || 6);
+    } else if (action === "close") {
+      root.remove();
+    } else if (action === "remind" || action === "remind-custom") {
+      const hours = action === "remind-custom"
+        ? Number(root.querySelector("[data-update-hours]")?.value)
+        : Number(btn.dataset.hours);
+      const reminderError = root.querySelector("[data-update-reminder-error]");
+      if (!Number.isSafeInteger(hours) || hours < 1) {
+        const input = root.querySelector("[data-update-hours]");
+        if (input) {
+          input.classList.add("input-error");
+          input.setAttribute("aria-invalid", "true");
+          input.focus();
+        }
+        if (reminderError) {
+          reminderError.textContent = t("Enter a whole number greater than 0.");
+          reminderError.classList.remove("hidden");
+        }
+        return;
+      }
+      const until = Date.now() + hours * 3600 * 1000;
+      if (!Number.isFinite(until)) return;
       storageSet(
         globalThis.localStorage,
         UPDATE_REMIND_AFTER_KEY,
-        JSON.stringify({ tag: release.tag, until: Date.now() + hours * 3600 * 1000 }),
+        JSON.stringify({ tag: release.tag, hours, until }),
       );
       storageSet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY, "");
       root.remove();
+      scheduleReminderToast(release, until);
+    }
+  });
+  root.addEventListener("input", (ev) => {
+    if (!ev.target.matches("[data-update-hours]")) return;
+    ev.target.classList.remove("input-error");
+    ev.target.removeAttribute("aria-invalid");
+    const reminderError = root.querySelector("[data-update-reminder-error]");
+    if (reminderError) {
+      reminderError.textContent = "";
+      reminderError.classList.add("hidden");
     }
   });
   document.body.append(root);

@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import {
+  UPDATE_REMIND_AFTER_KEY,
+  UPDATE_TOAST_SHOWN_KEY,
+} from "../src/js/config/constants.js";
+import { setApiAuthToken } from "../src/js/api/apiAuth.js";
+import {
+  applyFooterVersion,
+  applyUpdateStatusSnapshot,
+  setUpdateApiBase,
+} from "../src/js/utils/footer.js";
+
+const dom = new JSDOM("<!doctype html><body><span id='version'></span></body>", {
+  url: "http://localhost/",
+});
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+globalThis.localStorage = dom.window.localStorage;
+globalThis.sessionStorage = dom.window.sessionStorage;
+setApiAuthToken("test-token");
+setUpdateApiBase("http://api.test");
+
+let apiStatus;
+globalThis.fetch = async () => new Response(JSON.stringify(apiStatus), {
+  status: 200,
+  headers: { "content-type": "application/json" },
+});
+
+const makeStatus = (fetchedAt) => ({
+  current_version: "1.0.0",
+  policy: { mode: "cron", cron: "0 2 * * *", toast_enabled: true },
+  state: {
+    last_attempt_at: fetchedAt,
+    last_error: "",
+    latest: {
+      tag: "v2.0.0",
+      name: "v2.0.0",
+      html_url: "https://github.com/example/releases/tag/v2.0.0",
+      fetched_at: fetchedAt,
+    },
+  },
+  update_available: true,
+  next_due_at: null,
+});
+
+async function showUpdate(fetchedAt = Date.now()) {
+  apiStatus = makeStatus(fetchedAt);
+  applyUpdateStatusSnapshot(apiStatus);
+  applyFooterVersion({ version: "1.0.0" }, document);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("toast closes and stays suppressed for the same fetched release until it is refreshed", async () => {
+  localStorage.clear();
+  await showUpdate(1000);
+  const toast = document.getElementById("ug-update-toast");
+  assert.ok(toast);
+  assert.match(toast.querySelector(".alert").className, /bg-base-100/);
+  assert.match(toast.querySelector(".alert").className, /text-base-content/);
+
+  const close = toast.querySelector('[data-update-action="close"]');
+  assert.ok(close);
+  assert.ok(close.getAttribute("aria-label"));
+  close.click();
+  assert.equal(document.getElementById("ug-update-toast"), null);
+
+  await showUpdate(1000);
+  assert.equal(document.getElementById("ug-update-toast"), null, "same fetched release stays dismissed after reload");
+  await showUpdate(2000);
+  assert.ok(document.getElementById("ug-update-toast"), "a refreshed release check may show it again");
+  assert.equal(localStorage.getItem(UPDATE_TOAST_SHOWN_KEY), "v2.0.0:2000");
+});
+
+test("reminders offer 6, 12, 24 and custom positive integer hours, persisted per version", async () => {
+  localStorage.clear();
+  await showUpdate(3000);
+  const toast = document.getElementById("ug-update-toast");
+  const reminderButtons = [...toast.querySelectorAll('[data-update-action="remind"]')];
+  assert.deepEqual(reminderButtons.map((button) => Number(button.dataset.hours)), [6, 12, 24]);
+
+  const customHours = toast.querySelector("[data-update-hours]");
+  customHours.value = "0";
+  toast.querySelector('[data-update-action="remind-custom"]').click();
+  assert.equal(toast.querySelector("[data-update-reminder-error]").classList.contains("hidden"), false);
+  assert.ok(document.getElementById("ug-update-toast"), "invalid input leaves the toast open");
+
+  const before = Date.now();
+  customHours.value = "13";
+  toast.querySelector('[data-update-action="remind-custom"]').click();
+  const reminder = JSON.parse(localStorage.getItem(UPDATE_REMIND_AFTER_KEY));
+  assert.equal(reminder.tag, "v2.0.0");
+  assert.equal(reminder.hours, 13);
+  assert.ok(reminder.until >= before + 13 * 60 * 60 * 1000);
+  assert.equal(document.getElementById("ug-update-toast"), null);
+
+  await showUpdate(3000);
+  assert.equal(document.getElementById("ug-update-toast"), null, "reload observes the saved reminder window");
+});
