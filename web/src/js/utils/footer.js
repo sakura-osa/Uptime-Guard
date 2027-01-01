@@ -56,39 +56,85 @@ function writeCheckMeta(patch) {
 
 export function getUpdatePreferences() {
   const saved = readJson(PREFS_KEY, {});
-  const intervalHours = Number(saved.intervalHours);
+  const mode = saved.mode === "system" || saved.mode === "clock" ? saved.mode : "interval";
   const intervalUnit = saved.intervalUnit === "days" ? "days" : "hours";
+  const intervalHours = Number(saved.intervalHours);
   const rawValue = Number(saved.intervalValue);
   const intervalValue = Number.isFinite(rawValue)
     ? Math.min(intervalUnit === "days" ? 30 : 168, Math.max(1, Math.round(rawValue)))
     : (intervalUnit === "days" ? 1 : (Number.isFinite(intervalHours) ? Math.min(168, Math.max(1, Math.round(intervalHours))) : DEFAULT_INTERVAL_HOURS));
+  const clockTime = typeof saved.clockTime === "string" && /^\d{1,2}:\d{2}$/.test(saved.clockTime)
+    ? saved.clockTime
+    : "10:30";
+  const clockPeriod = saved.clockPeriod === "week" || saved.clockPeriod === "month" ? saved.clockPeriod : "day";
   return {
+    mode,
     intervalUnit,
     intervalValue,
     intervalHours: intervalUnit === "days" ? intervalValue * 24 : intervalValue,
+    clockTime,
+    clockPeriod,
     toastEnabled: saved.toastEnabled !== false,
   };
 }
 
 export function saveUpdatePreferences(prefs = {}) {
   const current = getUpdatePreferences();
+  const mode = prefs.mode === "system" || prefs.mode === "clock" || prefs.mode === "interval"
+    ? prefs.mode
+    : current.mode;
   const intervalUnit = prefs.intervalUnit === "days" ? "days" : (prefs.intervalUnit === "hours" ? "hours" : current.intervalUnit);
   const maxValue = intervalUnit === "days" ? 30 : 168;
   const requestedValue = Number(prefs.intervalValue ?? (prefs.intervalHours != null ? Number(prefs.intervalHours) / (intervalUnit === "days" ? 24 : 1) : current.intervalValue));
   const intervalValue = Number.isFinite(requestedValue) ? Math.min(maxValue, Math.max(1, Math.round(requestedValue))) : current.intervalValue;
+  const clockTime = typeof prefs.clockTime === "string" && /^\d{1,2}:\d{2}$/.test(prefs.clockTime)
+    ? prefs.clockTime
+    : current.clockTime;
+  const clockPeriod = prefs.clockPeriod === "week" || prefs.clockPeriod === "month" || prefs.clockPeriod === "day"
+    ? prefs.clockPeriod
+    : current.clockPeriod;
   const next = {
+    mode,
     intervalUnit,
     intervalValue,
     intervalHours: intervalUnit === "days" ? intervalValue * 24 : intervalValue,
+    clockTime,
+    clockPeriod,
     toastEnabled: prefs.toastEnabled !== false,
   };
   storageSet(globalThis.localStorage, PREFS_KEY, JSON.stringify(next));
-  writeCheckMeta({ frequency: { intervalUnit: next.intervalUnit, intervalValue: next.intervalValue } });
+  writeCheckMeta({
+    frequency: {
+      mode: next.mode,
+      intervalUnit: next.intervalUnit,
+      intervalValue: next.intervalValue,
+      clockTime: next.clockTime,
+      clockPeriod: next.clockPeriod,
+    },
+  });
   if (!next.toastEnabled && typeof document !== "undefined") {
     document.getElementById("ug-update-toast")?.remove();
   }
   scheduleNextCheck();
   return next;
+}
+
+/** Next wall-clock due time after `lastMs` for fixed-time mode. */
+function nextClockDueAt(lastMs, timeStr, period) {
+  const parts = String(timeStr || "10:30").split(":");
+  const hh = Math.min(23, Math.max(0, Number(parts[0]) || 0));
+  const mm = Math.min(59, Math.max(0, Number(parts[1]) || 0));
+  const base = lastMs > 0 ? lastMs : 0;
+  let d = new Date(base || Date.now());
+  d.setSeconds(0, 0);
+  d.setMilliseconds(0);
+  d.setHours(hh, mm, 0, 0);
+  if (d.getTime() <= base) {
+    if (period === "week") d.setDate(d.getDate() + 7);
+    else if (period === "month") d.setMonth(d.getMonth() + 1);
+    else d.setDate(d.getDate() + 1);
+  }
+  return d.getTime();
 }
 
 function parseSemver(raw) {
@@ -138,7 +184,9 @@ function scheduleNextCheck() {
   scheduledCheckTimer = null;
   const prefs = getUpdatePreferences();
   if (typeof setTimeout !== "function") return;
-  const dueAt = lastAttemptAt() + prefs.intervalHours * 60 * 60 * 1000;
+  // System-only mode: no background timer; checks run when System Information opens or Check now.
+  if (prefs.mode === "system") return;
+  const dueAt = getNextUpdateCheckAt() || Date.now();
   const delay = Math.min(2_147_483_647, Math.max(0, dueAt - Date.now()));
   scheduledCheckTimer = setTimeout(async () => {
     scheduledCheckTimer = null;
@@ -148,9 +196,16 @@ function scheduleNextCheck() {
   scheduledCheckTimer.unref?.();
 }
 
-function isCheckDue({ force }, prefs) {
-  if (force) return true;
+function isCheckDue(options = {}, prefs) {
+  if (options.force) return true;
   const last = lastAttemptAt();
+  if (prefs.mode === "system") {
+    // Background loads never poll; System Information passes source: "system".
+    return options.source === "system";
+  }
+  if (prefs.mode === "clock") {
+    return Date.now() >= nextClockDueAt(last, prefs.clockTime, prefs.clockPeriod);
+  }
   return !last || Date.now() - last >= prefs.intervalHours * 60 * 60 * 1000;
 }
 
@@ -220,6 +275,8 @@ export function getUpdateCheckMeta() {
 export function getNextUpdateCheckAt() {
   const prefs = getUpdatePreferences();
   const last = lastAttemptAt();
+  if (prefs.mode === "system") return null;
+  if (prefs.mode === "clock") return nextClockDueAt(last, prefs.clockTime, prefs.clockPeriod);
   return last ? last + prefs.intervalHours * 60 * 60 * 1000 : Date.now();
 }
 
@@ -308,7 +365,7 @@ function showUpdateToast(release) {
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <a class="btn btn-primary btn-sm" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
-      <button type="button" data-update-action="skip" class="btn btn-ghost btn-sm">${escapeHtml(t("Don't notify for this version"))}</button>
+      <button type="button" data-update-action="skip" class="btn btn-ghost btn-sm">${escapeHtml(t("Skip this version"))}</button>
       <div class="dropdown dropdown-top">
         <button type="button" data-update-action="remind-menu" class="btn btn-ghost btn-sm">${escapeHtml(t("Remind later"))} ▾ 6 ${escapeHtml(t("hours"))}</button>
         <ul class="dropdown-content menu bg-base-100 rounded-box z-[12001] mb-1 w-36 border border-base-content/10 p-2 shadow-lg">

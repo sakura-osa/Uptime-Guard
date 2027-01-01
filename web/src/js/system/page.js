@@ -357,7 +357,7 @@ export function createSystemInfoPage({
     }
     disposers.push(onLanguageChange(() => render())); // the fix: re-render everything in the new language
     // Re-paint Application version when a newer GitHub release is known
-    checkLatestRelease().then((rel) => { if (rel) render(); });
+    checkLatestRelease({ source: "system" }).then((rel) => { if (rel) render(); });
     render();
     return load();
   }

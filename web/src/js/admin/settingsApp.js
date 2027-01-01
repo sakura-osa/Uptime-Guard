@@ -2324,37 +2324,69 @@ export function createSettingsApp(options = {}) {
   function bindUpdateSettings() {
     const interval = el("update-interval-value");
     const intervalUnit = el("update-interval-unit");
+    const intervalRow = el("update-interval-row");
+    const clockRow = el("update-clock-row");
+    const clockTime = el("update-clock-time");
+    const clockPeriod = el("update-clock-period");
     const toast = el("update-toast-enabled");
     const checkButton = el("update-check-now");
     const status = el("update-check-status");
-    if (!interval || !intervalUnit || !toast || !checkButton) return;
+    const modeRadios = [...(document.querySelectorAll('input[name="update-check-mode"]') || [])];
+    if (!interval || !intervalUnit || !toast || !checkButton || !modeRadios.length) return;
+
+    const selectedMode = () => modeRadios.find((r) => r.checked)?.value || "interval";
+
+    const syncModeUi = (mode) => {
+      if (intervalRow) intervalRow.classList.toggle("hidden", mode !== "interval");
+      if (clockRow) clockRow.classList.toggle("hidden", mode !== "clock");
+      interval.disabled = mode !== "interval";
+      intervalUnit.disabled = mode !== "interval";
+      if (clockTime) clockTime.disabled = mode !== "clock";
+      if (clockPeriod) clockPeriod.disabled = mode !== "clock";
+    };
 
     const paint = () => {
       const prefs = getUpdatePreferences();
+      for (const radio of modeRadios) radio.checked = radio.value === prefs.mode;
+      syncModeUi(prefs.mode);
       interval.value = String(prefs.intervalValue);
       intervalUnit.value = prefs.intervalUnit;
+      if (clockTime) clockTime.value = prefs.clockTime;
+      if (clockPeriod) clockPeriod.value = prefs.clockPeriod;
       toast.checked = prefs.toastEnabled;
       const checkedAt = getLastUpdateCheckAt();
-      const last = checkedAt ? t("Last attempted: {{time}}", { time: new Date(checkedAt).toLocaleString() }) : t("No release check attempted yet");
+      const last = checkedAt
+        ? t("Last attempted: {{time}}", { time: new Date(checkedAt).toLocaleString() })
+        : t("No release check attempted yet");
       const error = getLastUpdateCheckError();
       const nextAt = getNextUpdateCheckAt();
-      const next = t("Next scheduled check: {{time}}", { time: new Date(nextAt).toLocaleString() });
-
+      let next;
+      if (prefs.mode === "system") next = t("Next check: when System Information is opened");
+      else if (nextAt) next = t("Next scheduled check: {{time}}", { time: new Date(nextAt).toLocaleString() });
+      else next = t("Next scheduled check: not scheduled");
       status.textContent = `${last}${error ? ` · ${t("Last check failed: {{error}}", { error })}` : ""} · ${next}`; // i18n-ignore
     };
+
     const persist = () => {
       interval.max = intervalUnit.value === "days" ? "30" : "168";
       if (Number(interval.value) > Number(interval.max)) interval.value = interval.max;
       const prefs = saveUpdatePreferences({
+        mode: selectedMode(),
         intervalValue: interval.value,
         intervalUnit: intervalUnit.value,
+        clockTime: clockTime?.value || "10:30",
+        clockPeriod: clockPeriod?.value || "day",
         toastEnabled: toast.checked,
       });
       interval.value = String(prefs.intervalValue);
       paint();
     };
+
+    for (const radio of modeRadios) radio.addEventListener("change", persist);
     interval.addEventListener("change", persist);
     intervalUnit.addEventListener("change", persist);
+    clockTime?.addEventListener("change", persist);
+    clockPeriod?.addEventListener("change", persist);
     toast.addEventListener("change", persist);
     checkButton.addEventListener("click", async () => {
       checkButton.disabled = true;

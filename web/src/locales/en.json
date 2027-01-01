@@ -1834,5 +1834,22 @@
   "Next scheduled check: {{time}}": "Next scheduled check: {{time}}",
   "Last check failed: {{error}}": "Last check failed: {{error}}",
   "Update check failed: {{error}}": "Update check failed: {{error}}",
-  "Update interval unit": "Update interval unit"
+  "Update interval unit": "Update interval unit",
+  "Check for updates": "Check for updates",
+  "On a schedule": "On a schedule",
+  "At a fixed time": "At a fixed time",
+  "Only when I open System Information": "Only when I open System Information",
+  "every": "every",
+  "day": "day",
+  "week": "week",
+  "month": "month",
+  "Control how often this browser checks GitHub for a new release. Cached release information is used between checks. These preferences stay in this browser and are not saved to the server.": "Control how often this browser checks GitHub for a new release. Cached release information is used between checks. These preferences stay in this browser and are not saved to the server.",
+  "GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.": "GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.",
+  "Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The footer ↑ and System Information line still appear when an update is known.": "Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The footer ↑ and System Information line still appear when an update is known.",
+  "Status shows the last check time, any error, and when the next scheduled check is due.": "Status shows the last check time, any error, and when the next scheduled check is due.",
+  "Next check: when System Information is opened": "Next check: when System Information is opened",
+  "Next scheduled check: not scheduled": "Next scheduled check: not scheduled",
+  "Update interval value": "Update interval value",
+  "Update check time": "Update check time",
+  "Update check period": "Update check period"
 }

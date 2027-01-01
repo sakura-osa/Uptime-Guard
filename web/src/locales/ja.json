@@ -1834,6 +1834,22 @@
   "Next scheduled check: {{time}}": "次回の予定確認：{{time}}",
   "Last check failed: {{error}}": "前回の確認に失敗：{{error}}",
   "Update check failed: {{error}}": "更新確認に失敗：{{error}}",
-  "Update interval unit": "更新間隔の単位"
-
+  "Update interval unit": "更新間隔の単位",
+  "Check for updates": "アップデートを確認",
+  "On a schedule": "スケジュールで",
+  "At a fixed time": "指定した時刻に",
+  "Only when I open System Information": "システム情報を開いたときのみ",
+  "every": "毎",
+  "day": "日",
+  "week": "週",
+  "month": "月",
+  "Control how often this browser checks GitHub for a new release. Cached release information is used between checks. These preferences stay in this browser and are not saved to the server.": "このブラウザが GitHub の新リリースを確認する頻度を制御します。確認の間はキャッシュを使います。設定はこのブラウザのみに保存され、サーバーには送られません。",
+  "GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.": "期限到来時または「今すぐ確認」のときだけ GitHub に接続します。それ以外はフッターとシステム情報に前回の結果を使います。",
+  "Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The footer ↑ and System Information line still appear when an update is known.": "新しいリリースがあるとトーストを表示します。バージョンをスキップしたり後で再通知したりできます。フッターの ↑ とシステム情報の行は、更新が分かっている限り表示されます。",
+  "Status shows the last check time, any error, and when the next scheduled check is due.": "前回の確認時刻、エラー、次回予定を表示します。",
+  "Next check: when System Information is opened": "次回確認: システム情報を開いたとき",
+  "Next scheduled check: not scheduled": "次回予定: なし",
+  "Update interval value": "更新間隔の値",
+  "Update check time": "更新確認の時刻",
+  "Update check period": "更新確認の周期"
 }

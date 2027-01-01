@@ -43,11 +43,20 @@ test("supports hour and day intervals with safe bounds", () => {
   assert.equal(prefs.intervalValue, 168);
 });
 
-test("legacy System-only preferences fall back to the interval policy", () => {
+test("System-only mode is preserved and keeps the interval fields for later use", () => {
   globalThis.localStorage.setItem("UG_UpdatePreferences", JSON.stringify({ mode: "system", intervalUnit: "hours", intervalValue: 6 }));
   const prefs = updates.getUpdatePreferences();
+  assert.equal(prefs.mode, "system");
   assert.equal(prefs.intervalHours, 6);
-  assert.equal(Object.hasOwn(prefs, "mode"), false);
+  assert.equal(prefs.intervalUnit, "hours");
+  assert.equal(prefs.intervalValue, 6);
+});
+
+test("unknown preference modes fall back to the interval policy", () => {
+  globalThis.localStorage.setItem("UG_UpdatePreferences", JSON.stringify({ mode: "legacy-only", intervalUnit: "hours", intervalValue: 6 }));
+  const prefs = updates.getUpdatePreferences();
+  assert.equal(prefs.mode, "interval");
+  assert.equal(prefs.intervalHours, 6);
 });
 
 test("interval mode suppresses remote requests until the configured interval is due", async () => {
@@ -72,7 +81,9 @@ test("manual checks bypass the schedule and expose request failures", async () =
   const meta = updates.getUpdateCheckMeta();
   assert.ok(meta.lastAttemptAt > 0);
   assert.match(meta.lastError, /HTTP 503/);
-  assert.deepEqual(meta.frequency, { intervalUnit: "hours", intervalValue: 6 });
+  assert.equal(meta.frequency.intervalUnit, "hours");
+  assert.equal(meta.frequency.intervalValue, 6);
+  assert.equal(meta.frequency.mode, "interval");
 });
 
 test("version comparison only reports a strictly newer release", () => {

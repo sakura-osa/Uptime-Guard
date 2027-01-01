@@ -1834,5 +1834,22 @@
   "Next scheduled check: {{time}}": "下次排程檢查：{{time}}",
   "Last check failed: {{error}}": "上次檢查失敗：{{error}}",
   "Update check failed: {{error}}": "更新檢查失敗：{{error}}",
-  "Update interval unit":"更新間隔單位"
+  "Update interval unit": "更新間隔單位",
+  "Check for updates": "檢查更新",
+  "On a schedule": "依排程",
+  "At a fixed time": "在固定時間",
+  "Only when I open System Information": "僅在開啟系統資訊時",
+  "every": "每",
+  "day": "天",
+  "week": "週",
+  "month": "月",
+  "Control how often this browser checks GitHub for a new release. Cached release information is used between checks. These preferences stay in this browser and are not saved to the server.": "控制此瀏覽器檢查 GitHub 新版本的頻率。檢查之間使用快取結果。這些偏好僅保存在本瀏覽器，不會儲存到伺服器。",
+  "GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.": "僅在到期或點選「立即檢查」時連線 GitHub。其間頁尾與系統資訊重用上次結果。",
+  "Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The footer ↑ and System Information line still appear when an update is known.": "發現新版本時顯示提示。可在提示中略過該版本或稍後提醒。頁尾 ↑ 與系統資訊列在已知有更新時仍會顯示。",
+  "Status shows the last check time, any error, and when the next scheduled check is due.": "狀態顯示上次檢查時間、錯誤以及下次排程檢查時間。",
+  "Next check: when System Information is opened": "下次檢查：開啟系統資訊時",
+  "Next scheduled check: not scheduled": "下次排程：未安排",
+  "Update interval value": "更新間隔數值",
+  "Update check time": "更新檢查時間",
+  "Update check period": "更新檢查週期"
 }
