@@ -9,6 +9,7 @@ import { setApiAuthToken } from "../src/js/api/apiAuth.js";
 import {
   applyFooterVersion,
   applyUpdateStatusSnapshot,
+  checkLatestRelease,
   setUpdateApiBase,
 } from "../src/js/utils/footer.js";
 
@@ -79,6 +80,29 @@ test("toast closes and stays suppressed for the same fetched release until it is
   await showUpdate(2000);
   assert.ok(document.getElementById("ug-update-toast"), "a refreshed release check may show it again");
   assert.equal(localStorage.getItem(UPDATE_TOAST_SHOWN_KEY), "v2.0.0:2000");
+});
+
+test("manual update checks show the toast when a release is detected", async () => {
+  localStorage.clear();
+  document.getElementById("ug-update-toast")?.remove();
+  apiStatus = makeStatus(4000);
+  apiStatus.state.latest.tag = "v1.0.0";
+  apiStatus.state.latest.name = "v1.0.0";
+  apiStatus.update_available = false;
+  applyUpdateStatusSnapshot(apiStatus);
+  applyFooterVersion({ version: "1.0.0" }, document);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(document.getElementById("ug-update-toast"), null);
+
+  apiStatus = makeStatus(5000);
+  await checkLatestRelease({ force: true, source: "manual" });
+  assert.ok(document.getElementById("ug-update-toast"));
+  assert.equal(localStorage.getItem(UPDATE_TOAST_SHOWN_KEY), "v2.0.0:5000");
+
+  document.querySelector('[data-update-action="close"]').click();
+  apiStatus = makeStatus(6000);
+  applyUpdateStatusSnapshot(apiStatus, { notify: true });
+  assert.ok(document.getElementById("ug-update-toast"), "service-backed manual checks notify too");
 });
 
 test("reminders offer 6, 12, 24 and custom positive integer hours, persisted per version", async () => {

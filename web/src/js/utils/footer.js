@@ -156,9 +156,11 @@ function normalizeStatus(raw) {
   };
 }
 
-export function applyUpdateStatusSnapshot(raw) {
+export function applyUpdateStatusSnapshot(raw, { notify = false } = {}) {
   if (!raw || typeof raw !== "object") return null;
-  cacheLatest(normalizeStatus(raw));
+  const status = normalizeStatus(raw);
+  cacheLatest(status);
+  if (notify && !status.state.last_error) handleReleaseKnown(getLatestReleaseSync());
   return latestStatus;
 }
 
@@ -301,7 +303,9 @@ export function checkLatestRelease(options = {}) {
           const raw = await fetchJson(
             `/api/v1/updates/check?force=${options.force !== false ? "true" : "false"}&source=${encodeURIComponent(options.source || "manual")}`,
           );
-          cacheLatest(normalizeStatus(raw));
+          const status = normalizeStatus(raw);
+          cacheLatest(status);
+          if (!status.state.last_error) handleReleaseKnown(getLatestReleaseSync());
         } catch (err) {
           console.warn("update check failed", err);
         }
