@@ -57,8 +57,16 @@ test("toast closes and stays suppressed for the same fetched release until it is
   await showUpdate(1000);
   const toast = document.getElementById("ug-update-toast");
   assert.ok(toast);
-  assert.match(toast.querySelector(".alert").className, /bg-base-100/);
-  assert.match(toast.querySelector(".alert").className, /text-base-content/);
+  assert.match(toast.querySelector(".alert").className, /\balert-info\b/);
+  assert.match(toast.querySelector(".alert").className, /\btext-body\b/);
+  const skip = toast.querySelector('[data-update-action="skip"]');
+  const remind = toast.querySelector('[data-update-action="remind-menu"]');
+  assert.ok(skip.classList.contains("text-info-content"));
+  assert.ok(skip.classList.contains("hover:bg-info-content"));
+  assert.ok(skip.classList.contains("hover:text-info"));
+  assert.ok(remind.classList.contains("hover:bg-info-content"));
+  assert.ok(remind.classList.contains("hover:text-info"));
+  assert.ok(toast.querySelector('[data-update-action="close"]').classList.contains("text-info-content"));
 
   const close = toast.querySelector('[data-update-action="close"]');
   assert.ok(close);

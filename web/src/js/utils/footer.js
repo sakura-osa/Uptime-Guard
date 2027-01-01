@@ -365,15 +365,15 @@ function showUpdateToast(release) {
   root.setAttribute("role", "status");
   root.setAttribute("aria-live", "polite");
   root.innerHTML = `
-    <div class="alert max-w-md border border-base-300 bg-base-100 text-base-content shadow-lg">
+    <div class="alert alert-info max-w-md shadow-lg text-body">
       <div class="flex w-full items-start gap-3">
         <div class="flex min-w-0 flex-1 flex-col gap-2">
           <span class="font-medium">${escapeHtml(t("Update available: {{version}}", { version: release.tag }))}</span>
           <div class="flex flex-wrap items-center gap-2">
             <a class="btn btn-sm btn-primary" href="${escapeAttr(releaseUrl(release))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("Release Notes"))}</a>
-            <button type="button" class="btn btn-sm btn-ghost" data-update-action="skip">${escapeHtml(t("Skip this version"))}</button>
+            <button type="button" class="btn btn-sm btn-ghost text-info-content hover:bg-info-content hover:text-info focus-visible:bg-info-content focus-visible:text-info" data-update-action="skip">${escapeHtml(t("Skip this version"))}</button>
             <div class="dropdown dropdown-top">
-              <button type="button" tabindex="0" class="btn btn-sm btn-ghost" data-update-action="remind-menu">${escapeHtml(t("Remind later"))}</button>
+              <button type="button" tabindex="0" class="btn btn-sm btn-ghost text-info-content hover:bg-info-content hover:text-info focus-visible:bg-info-content focus-visible:text-info" data-update-action="remind-menu">${escapeHtml(t("Remind later"))}</button>
               <ul tabindex="0" class="dropdown-content menu rounded-box z-10 w-56 border border-base-300 bg-base-100 p-2 text-base-content shadow-lg">
               <li><button type="button" data-update-action="remind" data-hours="6">6 ${escapeHtml(t("hours"))}</button></li>
               <li><button type="button" data-update-action="remind" data-hours="12">12 ${escapeHtml(t("hours"))}</button></li>
@@ -390,7 +390,7 @@ function showUpdateToast(release) {
             </div>
           </div>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0 text-base-content"
+        <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0 text-info-content hover:bg-info-content hover:text-info focus-visible:bg-info-content focus-visible:text-info"
           data-update-action="close" aria-label="${escapeAttr(t("Close"))}" title="${escapeAttr(t("Close"))}">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>
