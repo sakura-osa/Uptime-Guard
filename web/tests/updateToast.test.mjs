@@ -105,6 +105,26 @@ test("manual update checks show the toast when a release is detected", async () 
   assert.ok(document.getElementById("ug-update-toast"), "service-backed manual checks notify too");
 });
 
+test("manual update checks ignore and clear an active remind-later window", async () => {
+  localStorage.clear();
+  document.getElementById("ug-update-toast")?.remove();
+  await showUpdate(7000);
+
+  const until = Date.now() + 6 * 60 * 60 * 1000;
+  localStorage.setItem(
+    UPDATE_REMIND_AFTER_KEY,
+    JSON.stringify({ tag: "v2.0.0", hours: 6, until }),
+  );
+  const existing = document.getElementById("ug-update-toast");
+  existing?.remove();
+
+  apiStatus = makeStatus(8000);
+  await checkLatestRelease({ force: true, source: "manual" });
+
+  assert.ok(document.getElementById("ug-update-toast"), "Check now bypasses remind-later");
+  assert.equal(localStorage.getItem(UPDATE_REMIND_AFTER_KEY), "");
+});
+
 test("reminders offer 6, 12, 24 and custom positive integer hours, persisted per version", async () => {
   localStorage.clear();
   await showUpdate(3000);

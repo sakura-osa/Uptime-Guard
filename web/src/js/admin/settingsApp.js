@@ -2443,7 +2443,7 @@ export function createSettingsApp(options = {}) {
         // Prefer the Settings API client (correct api_base_url + auth), not a bare footer fetch.
         if (service?.checkUpdates) {
           const raw = await service.checkUpdates({ force: true, source: "manual" });
-          applyUpdateStatusSnapshot?.(raw, { notify: true });
+          applyUpdateStatusSnapshot?.(raw, { notify: true, ignoreReminder: true });
           refreshUpdateUi();
           const errMsg = raw?.state?.last_error || "";
           const checkedAt = raw?.state?.last_attempt_at || 0;
