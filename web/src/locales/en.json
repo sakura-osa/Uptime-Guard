@@ -1851,5 +1851,7 @@
   "Next scheduled check: not scheduled": "Next scheduled check: not scheduled",
   "Update interval value": "Update interval value",
   "Update check time": "Update check time",
-  "Update check period": "Update check period"
+  "Update check period": "Update check period",
+  "{{last}} · {{next}}": "{{last}} · {{next}}",
+  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}"
 }

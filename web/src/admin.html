@@ -750,42 +750,49 @@
 
             <!-- Match Appearance / Logging: two columns from sm up, single column on small screens. -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <fieldset class="form-control border-0 p-0 m-0 sm:col-span-1">
+              <fieldset class="form-control border-0 p-0 m-0 sm:col-span-1 flex flex-col gap-1 items-stretch">
                 <legend class="text-caption mb-2 px-0" data-i18n="Check for updates">Check for updates</legend>
 
-                <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0">
-                  <input type="radio" name="update-check-mode" value="interval" class="radio radio-sm" checked />
-                  <span class="text-caption" data-i18n="On a schedule">On a schedule</span>
-                </label>
-                <div id="update-interval-row" class="flex flex-wrap items-center gap-2 ml-8 mb-1">
-                  <span class="text-caption" data-i18n="every">every</span>
-                  <input id="update-interval-value" type="number" min="1" max="168" step="1" value="6"
-                    class="input input-bordered input-sm w-20" aria-label="Update interval value" />
-                  <select id="update-interval-unit" class="select select-bordered select-sm w-28" aria-label="Update interval unit">
-                    <option value="hours" data-i18n="hours">hours</option>
-                    <option value="days" data-i18n="days">days</option>
-                  </select>
+                <!-- Each mode is a full-width block so radios never sit side-by-side when sub-rows hide. -->
+                <div class="w-full min-w-0">
+                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
+                    <input type="radio" name="update-check-mode" value="interval" class="radio radio-sm shrink-0" checked />
+                    <span class="text-caption" data-i18n="On a schedule">On a schedule</span>
+                  </label>
+                  <div id="update-interval-row" class="flex flex-wrap items-center gap-2 pl-8 pb-1 min-h-9">
+                    <span class="text-caption" data-i18n="every">every</span>
+                    <input id="update-interval-value" type="number" min="1" max="168" step="1" value="6"
+                      class="input input-bordered input-sm w-20" aria-label="Update interval value" />
+                    <select id="update-interval-unit" class="select select-bordered select-sm w-28" aria-label="Update interval unit">
+                      <option value="hours" data-i18n="hours">hours</option>
+                      <option value="days" data-i18n="days">days</option>
+                    </select>
+                  </div>
                 </div>
 
-                <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0">
-                  <input type="radio" name="update-check-mode" value="clock" class="radio radio-sm" />
-                  <span class="text-caption" data-i18n="At a fixed time">At a fixed time</span>
-                </label>
-                <div id="update-clock-row" class="flex flex-wrap items-center gap-2 ml-8 mb-1 hidden">
-                  <input id="update-clock-time" type="time" value="10:30"
-                    class="input input-bordered input-sm w-32" aria-label="Update check time" />
-                  <span class="text-caption" data-i18n="every">every</span>
-                  <select id="update-clock-period" class="select select-bordered select-sm w-28" aria-label="Update check period">
-                    <option value="day" data-i18n="day">day</option>
-                    <option value="week" data-i18n="week">week</option>
-                    <option value="month" data-i18n="month">month</option>
-                  </select>
+                <div class="w-full min-w-0">
+                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
+                    <input type="radio" name="update-check-mode" value="clock" class="radio radio-sm shrink-0" />
+                    <span class="text-caption" data-i18n="At a fixed time">At a fixed time</span>
+                  </label>
+                  <div id="update-clock-row" class="flex flex-wrap items-center gap-2 pl-8 pb-1 min-h-9 hidden">
+                    <input id="update-clock-time" type="time" value="10:30"
+                      class="input input-bordered input-sm w-32" aria-label="Update check time" />
+                    <span class="text-caption" data-i18n="every">every</span>
+                    <select id="update-clock-period" class="select select-bordered select-sm w-28" aria-label="Update check period">
+                      <option value="day" data-i18n="day">day</option>
+                      <option value="week" data-i18n="week">week</option>
+                      <option value="month" data-i18n="month">month</option>
+                    </select>
+                  </div>
                 </div>
 
-                <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0">
-                  <input type="radio" name="update-check-mode" value="system" class="radio radio-sm" />
-                  <span class="text-caption" data-i18n="Only when I open System Information">Only when I open System Information</span>
-                </label>
+                <div class="w-full min-w-0">
+                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
+                    <input type="radio" name="update-check-mode" value="system" class="radio radio-sm shrink-0" />
+                    <span class="text-caption" data-i18n="Only when I open System Information">Only when I open System Information</span>
+                  </label>
+                </div>
 
                 <span class="text-caption text-muted mt-2 block"
                   data-i18n="GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.">

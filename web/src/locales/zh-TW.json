@@ -1851,5 +1851,7 @@
   "Next scheduled check: not scheduled": "下次排程：未安排",
   "Update interval value": "更新間隔數值",
   "Update check time": "更新檢查時間",
-  "Update check period": "更新檢查週期"
+  "Update check period": "更新檢查週期",
+  "{{last}} · {{next}}": "{{last}} · {{next}}",
+  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}"
 }

@@ -9,7 +9,7 @@ import { SETTINGS_GROUP_CARDS } from "./adminNavModel.js";
 import { bindAdvancedToggle } from "./advancedToggle.js";
 import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences } from "../utils/footer.js";
 import { TYPE_CRON_WINDOW, TYPE_TIME_WINDOW, canonicalRuleType } from "../utils/scheduleRuleTypes.js";
-import { t, N_ } from "../i18n.js";
+import { t, N_, getLanguage } from "../i18n.js";
 import { describeScheduleError } from "../utils/scheduleErrors.js";
 import { createApiClient } from "../api/client.js";
 import { createEndpoints } from "../api/endpoints.js";
@@ -859,6 +859,8 @@ export function createSettingsApp(options = {}) {
 
     form.querySelectorAll("[name]").forEach((input) => {
       const path = input.getAttribute("name");
+      // Local-only controls (e.g. update-check-mode radios) are not server settings paths.
+      if (!path || !path.includes(".")) return;
 
       const val = getByPath(
         settingsTree,
@@ -2321,6 +2323,9 @@ export function createSettingsApp(options = {}) {
   // Event binding
   // ============================================================
 
+  /** Re-paint Updates card status (and control values) after language change. */
+  let paintUpdateSettingsStatus = () => {};
+
   function bindUpdateSettings() {
     const interval = el("update-interval-value");
     const intervalUnit = el("update-interval-unit");
@@ -2345,9 +2350,20 @@ export function createSettingsApp(options = {}) {
       if (clockPeriod) clockPeriod.disabled = mode !== "clock";
     };
 
+    const formatWhen = (ms) => {
+      try {
+        return new Date(ms).toLocaleString(getLanguage?.() || undefined);
+      } catch {
+        return new Date(ms).toLocaleString();
+      }
+    };
+
     const paint = () => {
       const prefs = getUpdatePreferences();
-      for (const radio of modeRadios) radio.checked = radio.value === prefs.mode;
+      for (const radio of modeRadios) {
+        radio.disabled = false;
+        radio.checked = radio.value === prefs.mode;
+      }
       syncModeUi(prefs.mode);
       interval.value = String(prefs.intervalValue);
       intervalUnit.value = prefs.intervalUnit;
@@ -2356,16 +2372,21 @@ export function createSettingsApp(options = {}) {
       toast.checked = prefs.toastEnabled;
       const checkedAt = getLastUpdateCheckAt();
       const last = checkedAt
-        ? t("Last attempted: {{time}}", { time: new Date(checkedAt).toLocaleString() })
+        ? t("Last attempted: {{time}}", { time: formatWhen(checkedAt) })
         : t("No release check attempted yet");
       const error = getLastUpdateCheckError();
       const nextAt = getNextUpdateCheckAt();
       let next;
       if (prefs.mode === "system") next = t("Next check: when System Information is opened");
-      else if (nextAt) next = t("Next scheduled check: {{time}}", { time: new Date(nextAt).toLocaleString() });
+      else if (nextAt) next = t("Next scheduled check: {{time}}", { time: formatWhen(nextAt) });
       else next = t("Next scheduled check: not scheduled");
-      status.textContent = `${last}${error ? ` · ${t("Last check failed: {{error}}", { error })}` : ""} · ${next}`; // i18n-ignore
+      const failed = error ? t("Last check failed: {{error}}", { error }) : "";
+      // Full line is rebuilt from translated fragments whenever language changes.
+      status.textContent = failed
+        ? t("{{last}} · {{failed}} · {{next}}", { last, failed, next })
+        : t("{{last}} · {{next}}", { last, next });
     };
+    paintUpdateSettingsStatus = paint;
 
     const persist = () => {
       interval.max = intervalUnit.value === "days" ? "30" : "168";
@@ -2398,7 +2419,7 @@ export function createSettingsApp(options = {}) {
         const error = getLastUpdateCheckError();
         status.textContent = error
           ? t("Update check failed: {{error}}", { error })
-          : (checkedAt ? t("Last checked: {{time}}", { time: new Date(checkedAt).toLocaleString() }) : t("Unable to check for updates"));
+          : (checkedAt ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) }) : t("Unable to check for updates"));
       } finally {
         checkButton.disabled = false;
       }
@@ -2465,6 +2486,12 @@ const form =
             return;
           }
 
+          // Browser-local update prefs are not server settings — do not mark ops cards dirty.
+          const path = field.getAttribute("name") || "";
+          if (!path.includes(".")) {
+            return;
+          }
+
           const card =
             field.closest(
               "[data-ops-card]",
@@ -2496,6 +2523,12 @@ const form =
 
 
           if (!field) {
+            return;
+          }
+
+          // Browser-local update prefs (no server path) — handled by bindUpdateSettings only.
+          const fieldName = field.getAttribute("name") || "";
+          if (!fieldName.includes(".")) {
             return;
           }
 
@@ -3399,6 +3432,7 @@ await reloadAll();
     try { paintTimeWindowSummaries(); } catch (_) { }
     try { paintSettingsStaticNotes(); } catch (_) { }
     try { statusBarDensityControl?.refreshI18nLabels?.(); } catch (_) { }
+    try { paintUpdateSettingsStatus(); } catch (_) { }
   });
   // Initial pass for notes that use data-i18n-note
   try { paintSettingsStaticNotes(); } catch (_) { }

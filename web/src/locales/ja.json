@@ -1851,5 +1851,7 @@
   "Next scheduled check: not scheduled": "次回予定: なし",
   "Update interval value": "更新間隔の値",
   "Update check time": "更新確認の時刻",
-  "Update check period": "更新確認の周期"
+  "Update check period": "更新確認の周期",
+  "{{last}} · {{next}}": "{{last}} · {{next}}",
+  "{{last}} · {{failed}} · {{next}}": "{{last}} · {{failed}} · {{next}}"
 }
