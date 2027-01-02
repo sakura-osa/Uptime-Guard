@@ -162,7 +162,6 @@ export function applyUpdateStatusSnapshot(raw, { notify = false, ignoreReminder 
   cacheLatest(status);
   if (notify && !status.state.last_error) {
     const release = getLatestReleaseSync();
-    if (ignoreReminder) clearUpdateReminder(release);
     handleReleaseKnown(release, { ignoreReminder });
   }
   return latestStatus;
@@ -257,6 +256,11 @@ export function getLatestReleaseSync() {
   return null;
 }
 
+export function getSkippedUpdateVersion() {
+  const dismissed = readJson(UPDATE_TOAST_DISMISSED_KEY, null);
+  return String(dismissed?.tag || "");
+}
+
 export function getLastUpdateCheckAt() {
   return Number(latestStatus?.state?.last_attempt_at || 0) || 0;
 }
@@ -311,7 +315,6 @@ export function checkLatestRelease(options = {}) {
           cacheLatest(status);
           if (!status.state.last_error) {
             const release = getLatestReleaseSync();
-            if (options.source === "manual") clearUpdateReminder(release);
             handleReleaseKnown(release, { ignoreReminder: options.source === "manual" });
           }
         } catch (err) {
@@ -328,13 +331,15 @@ export function checkLatestRelease(options = {}) {
   return checkPromise;
 }
 
-function shouldShowToast(release, prefs) {
+function shouldShowToast(release, prefs, { ignoreReminder = false } = {}) {
   if (!prefs?.toastEnabled) return false;
   if (!release?.tag) return false;
   const dismissed = readJson(UPDATE_TOAST_DISMISSED_KEY, null);
   if (dismissed?.tag === release.tag) return false;
-  const reminder = readJson(UPDATE_REMIND_AFTER_KEY, null);
-  if (reminder?.tag === release.tag && Number(reminder.until) > Date.now()) return false;
+  if (!ignoreReminder) {
+    const reminder = readJson(UPDATE_REMIND_AFTER_KEY, null);
+    if (reminder?.tag === release.tag && Number(reminder.until) > Date.now()) return false;
+  }
   return true;
 }
 
@@ -353,16 +358,6 @@ function scheduleReminderToast(release, until) {
   reminderTimer?.unref?.();
 }
 
-function clearUpdateReminder(release) {
-  const reminder = readJson(UPDATE_REMIND_AFTER_KEY, null);
-  if (!release?.tag || reminder?.tag !== release.tag) return;
-  storageSet(globalThis.localStorage, UPDATE_REMIND_AFTER_KEY, "");
-  if (reminderTimer !== null) {
-    clearTimeout(reminderTimer);
-    reminderTimer = null;
-  }
-}
-
 function showUpdateToast(release, { ignoreReminder = false } = {}) {
   if (!release || typeof document === "undefined") return;
   const prefs = getUpdatePreferences();
@@ -374,7 +369,7 @@ function showUpdateToast(release, { ignoreReminder = false } = {}) {
       return;
     }
   }
-  if (!shouldShowToast(release, prefs)) return;
+  if (!shouldShowToast(release, prefs, { ignoreReminder })) return;
   const dueWindow = `${release.tag}:${release.fetchedAt || 0}`;
   if (storageGet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY) === dueWindow) return;
   storageSet(globalThis.localStorage, UPDATE_TOAST_SHOWN_KEY, dueWindow);
@@ -431,6 +426,9 @@ function showUpdateToast(release, { ignoreReminder = false } = {}) {
         UPDATE_TOAST_DISMISSED_KEY,
         JSON.stringify({ tag: release.tag, dismissedAt: Date.now() }),
       );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new window.Event("ug:update-toast-dismissed"));
+      }
       root.remove();
     } else if (action === "close") {
       root.remove();

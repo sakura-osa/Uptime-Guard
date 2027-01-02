@@ -1851,6 +1851,7 @@
   "Last attempted: {{time}}": "Last attempted: {{time}}",
   "No release check attempted yet": "No release check attempted yet",
   "Next scheduled check: {{time}}": "Next scheduled check: {{time}}",
+  "Skipped version: {{version}}": "Skipped version: {{version}}",
   "Last check failed: {{error}}": "Last check failed: {{error}}",
   "Update check failed: {{error}}": "Update check failed: {{error}}",
   "Update interval unit": "Update interval unit",

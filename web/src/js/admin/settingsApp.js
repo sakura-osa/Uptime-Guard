@@ -7,7 +7,7 @@
 
 import { SETTINGS_GROUP_CARDS } from "./adminNavModel.js";
 import { bindAdvancedToggle } from "./advancedToggle.js";
-import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences, refreshUpdateStatus, setUpdateApiBase, applyUpdateStatusSnapshot } from "../utils/footer.js";
+import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getSkippedUpdateVersion, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences, refreshUpdateStatus, setUpdateApiBase, applyUpdateStatusSnapshot } from "../utils/footer.js";
 import { TYPE_CRON_WINDOW, TYPE_TIME_WINDOW, canonicalRuleType } from "../utils/scheduleRuleTypes.js";
 import { t, N_, getLanguage } from "../i18n.js";
 import { describeScheduleError } from "../utils/scheduleErrors.js";
@@ -2425,11 +2425,16 @@ export function createSettingsApp(options = {}) {
       else if (nextAt) next = t("Next scheduled check: {{time}}", { time: formatWhen(nextAt) });
       else next = t("Next scheduled check: not scheduled");
       const failed = error ? t("Last check failed: {{error}}", { error }) : "";
-      status.textContent = failed
+      const checkStatus = failed
         ? t("{{last}} · {{failed}} · {{next}}", { last, failed, next })
         : t("{{last}} · {{next}}", { last, next });
+      const skipped = getSkippedUpdateVersion();
+      status.textContent = skipped
+        ? `${checkStatus}\n${t("Skipped version: {{version}}", { version: skipped })}`
+        : checkStatus;
     };
     paintUpdateSettingsStatus = paint;
+    window.addEventListener("ug:update-toast-dismissed", paint);
 
     for (const radio of modeRadios) {
       radio.addEventListener("change", () => {
