@@ -138,6 +138,30 @@ test('loading → ready renders status, banner, tabs and cards', async () => {
   assert.equal($('#refresh-system-info').disabled, false);
 });
 
+test('a newer release is included in the System info banner', async () => {
+  const key = 'UG_LatestRelease';
+  const previous = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify({
+    tag: '1.3.0',
+    name: 'v1.3.0',
+    html_url: 'https://github.com/sakura-osa/Uptime-Guard/releases/tag/v1.3.0',
+    fetchedAt: Date.now(),
+  }));
+  try {
+    page = makePage();
+    await page.start();
+    const banner = $('#system-info-banner');
+    assert.match(banner.textContent, /Update available — 1.3.0/);
+    assert.equal(banner.querySelector('a')?.getAttribute('href'), 'https://github.com/sakura-osa/Uptime-Guard/releases/tag/v1.3.0');
+    // assert.match(banner.querySelector('.alert').className, /alert-warning/);
+    assert.match(banner.querySelector('.alert').className, /alert-success/);
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});
+
+
 test('BUG FIX: the whole page follows a language switch (no reload, no refetch)', async () => {
   let fetches = 0;
   page = makePage({ fetchReport: async () => (fetches += 1, report()) });

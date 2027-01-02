@@ -879,6 +879,21 @@ export function createEndpoints(client, store) {
     },
 
     // ------------------------------------------------------------------
+    // Updates (release check; upgrade is phase 2)
+    // ------------------------------------------------------------------
+
+    getUpdatesStatus(signal) {
+      return client.get("/api/v1/updates/status", { signal });
+    },
+
+    checkUpdates(options = {}, signal) {
+      const force = options.force !== false;
+      const source = options.source || "manual";
+      const q = `?force=${force ? "true" : "false"}&source=${encodeURIComponent(source)}`;
+      return client.get(`/api/v1/updates/check${q}`, { signal });
+    },
+
+    // ------------------------------------------------------------------
     // Checks
     // ------------------------------------------------------------------
 

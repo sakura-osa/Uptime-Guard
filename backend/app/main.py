@@ -25,6 +25,7 @@ from app.tasks.history_cleanup import history_cleanup_task
 from app.tasks.notification_event_cleanup import notification_event_cleanup_task
 from app.tasks.stat_cleanup import stat_cleanup_task
 from app.tasks.watcher_task import watcher_loop
+from app.updates.task import update_check_task
 
 setup_logging()
 
@@ -116,6 +117,7 @@ async def lifespan(app: FastAPI):
     )
 
     aggregated_stat_cleanup_task = None
+    update_check_bg_task = None
     cleanup_task = None
     event_cleanup_task = None
     watcher_task = None
@@ -126,6 +128,11 @@ async def lifespan(app: FastAPI):
         aggregated_stat_cleanup_task = asyncio.create_task(
             stat_cleanup_task(),
             name="stat-cleanup",
+        )
+
+        update_check_bg_task = asyncio.create_task(
+            update_check_task(),
+            name="update-check",
         )
 
         cleanup_task = asyncio.create_task(
@@ -162,6 +169,7 @@ async def lifespan(app: FastAPI):
             event_cleanup_task,
             watcher_task,
             aggregated_stat_cleanup_task,
+            update_check_bg_task,
             restart_task,
         ):
             if task is not None:
@@ -172,6 +180,7 @@ async def lifespan(app: FastAPI):
             event_cleanup_task,
             watcher_task,
             aggregated_stat_cleanup_task,
+            update_check_bg_task,
             restart_task,
         ):
             if task is not None:

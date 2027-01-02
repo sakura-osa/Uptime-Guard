@@ -739,6 +739,74 @@
               </label>
             </div>
           </section>
+          <!-- Update checks are browser-local preferences; they never call the backend settings API. -->
+          <section id="ops-card-update" data-ops-card="update"
+            class="rounded-xl border border-base-content/10 bg-base-100/30 p-4 scroll-mt-24">
+            <h2 class="text-title font-semibold mb-3" data-i18n="Updates">Updates</h2>
+            <p class="text-caption text-muted mb-3"
+              data-i18n="Control how often this browser checks GitHub for a new release. Cached release information is used between checks. These preferences stay in this browser and are not saved to the server.">
+              Control how often this browser checks GitHub for a new release. Cached release information is used between
+              checks. These preferences stay in this browser and are not saved to the server.</p>
+
+            <!-- Match Appearance / Logging: two columns from sm up, single column on small screens. -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <fieldset class="form-control border-0 p-0 m-0 sm:col-span-1 flex flex-col gap-1 items-stretch">
+                <legend class="text-caption mb-2 px-0" data-i18n="Check for updates">Check for updates</legend>
+
+                <!-- Each mode is a full-width block so radios never sit side-by-side when sub-rows hide. -->
+                <div class="w-full min-w-0">
+                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
+                    <input type="radio" name="ui.update_check.mode" value="cron" class="radio radio-sm shrink-0" checked />
+                    <span class="text-caption" data-i18n="Schedule (Cron)">Schedule (Cron)</span>
+                  </label>
+                  <div id="update-cron-row" class="flex flex-col gap-1 pl-8 pb-1 min-h-9">
+                    <div class="flex flex-col sm:flex-row flex-wrap gap-2">
+                      <select id="update-cron-preset" class="select select-bordered select-sm w-full sm:w-auto"
+                        aria-label="Cron preset"></select>
+                      <input id="update-cron" name="ui.update_check.cron" type="text" value="0 2 * * *"
+                        class="input input-bordered input-sm font-mono w-full sm:grow sm:min-w-40" spellcheck="false"
+                        autocomplete="off" placeholder="0 2 * * *" aria-label="Cron expression" />
+                    </div>
+                    <p id="update-cron-preview" class="text-caption text-muted hidden"></p>
+                    <p id="update-cron-error" class="text-caption text-error hidden" role="alert"></p>
+                    <p id="update-cron-warn" class="text-caption text-warning hidden"></p>
+                  </div>
+                </div>
+
+                <div class="w-full min-w-0">
+                  <label class="label cursor-pointer justify-start gap-3 py-1.5 min-h-0 w-full">
+                    <input type="radio" name="ui.update_check.mode" value="system" class="radio radio-sm shrink-0" />
+                    <span class="text-caption" data-i18n="Only when I open System Information">Only when I open System Information</span>
+                  </label>
+                </div>
+
+                <span class="text-caption text-muted mt-2 block"
+                  data-i18n="GitHub is contacted only when a check is due, or when you click Check now. Between checks the last known result is reused for the footer and System Information.">
+                  GitHub is contacted only when a check is due, or when you click Check now. Between checks the last
+                  known result is reused for the footer and System Information.</span>
+              </fieldset>
+
+              <div class="form-control sm:col-span-1">
+                <label class="label cursor-pointer justify-start gap-3 min-h-0 py-1">
+                  <input id="update-toast-enabled" name="ui.update_check.toast_enabled" type="checkbox" class="toggle toggle-sm" checked />
+                  <span class="text-caption" data-i18n="Show update notifications">Show update notifications</span>
+                </label>
+                <span class="text-caption text-muted mt-1 block"
+                  data-i18n="Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The footer ↑ and System Information line still appear when an update is known.">
+                  Shows a toast when a newer release is found. You can skip a version or remind later from the toast. The
+                  footer ↑ and System Information line still appear when an update is known.</span>
+
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                  <button type="button" id="update-check-now" class="btn btn-outline btn-sm" data-i18n="Check now">Check now</button>
+                  <span id="update-check-status" class="text-caption text-muted whitespace-pre-line" role="status" aria-live="polite"></span>
+                </div>
+                <span class="text-caption text-muted mt-1 block"
+                  data-i18n="Status shows the last check time, any error, and when the next scheduled check is due.">
+                  Status shows the last check time, any error, and when the next scheduled check is due.</span>
+              </div>
+            </div>
+          </section>
+
           <!-- Logging -->
           <section id="ops-card-log" data-ops-card="log"
             class="rounded-xl border border-base-content/10 bg-base-100/30 p-4 scroll-mt-24">
@@ -1983,7 +2051,7 @@
         var q = new URLSearchParams(location.search);
         var SETTINGS_TABS = ["general", "monitoring", "alerting", "time-windows"];
         var ADMIN_TABS = ["targets", "groups", "notifications", "data"];
-        var CARDS = { general: ["ui", "log"], monitoring: ["checkers", "connection", "scheduler"], alerting: ["notification"], "time-windows": ["maintenance", "dnd"] };
+        var CARDS = { general: ["ui", "update", "log"], monitoring: ["checkers", "connection", "scheduler"], alerting: ["notification"], "time-windows": ["maintenance", "dnd"] };
         var LEGACY = { entities: ["administration", "targets"], groups: ["administration", "groups"], notifications: ["administration", "notifications"], events: ["administration", "notifications", "history"], settings: ["settings", "general"], data: ["administration", "data"] };
         function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
         var rawSection = q.get("section"), rawTab = q.get("tab"), view = q.get("view"), section, tab;

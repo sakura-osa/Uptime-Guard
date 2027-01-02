@@ -12,6 +12,7 @@ from app.api.v1 import (
     notification_events,
     stats,
     system_info,
+    updates,
 )
 from app.data_mgmt.router import router as data_mgmt_router
 
@@ -48,6 +49,8 @@ api_router.include_router(
 )
 
 api_router.include_router(system_info.router, prefix="/api/v1/system", tags=["system-info"])
+
+api_router.include_router(updates.router, prefix="/api/v1/updates", tags=["updates"])
 
 api_router.include_router(
     notification_events.router,

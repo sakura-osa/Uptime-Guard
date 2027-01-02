@@ -372,6 +372,16 @@ async def patch_settings(
     from app.core.schedule_rules import ScheduleRuleError
     from app.services.settings_admin import StaleGenerationError, patch_settings_namespace
 
+    if namespace == "ui" and isinstance(body, dict):
+        update_check = body.get("update_check")
+        if isinstance(update_check, dict) and str(update_check.get("mode") or "").lower() == "cron":
+            from app.core.schedule_rules import validate_cron_expression
+
+            update_check["cron"] = validate_cron_expression(
+                str(update_check.get("cron") or ""),
+                check_interval=True,
+            )
+
     try:
         tree = await patch_settings_namespace(
             db, namespace, body, expected_generation=expected_generation

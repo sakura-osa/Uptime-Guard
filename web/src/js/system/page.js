@@ -8,7 +8,7 @@
  */
 import { esc, formatTime } from "./format.js";
 import { TABS, buildView, describeIssue, renderLabel, renderValue, summaryTitle, toDiagnosticsMarkdown } from "./model.js";
-import { checkLatestRelease, getVersionUpdateSuperscript } from "../utils/footer.js";
+import { checkLatestRelease, getVersionUpdateCaption } from "../utils/footer.js";
 import { buildServicesView, renderServicesHtml } from "./services.js";
 import { renderSystemLogs, stopSystemLogs } from "./logs.js";
 
@@ -151,9 +151,17 @@ export function createSystemInfoPage({
     const issues = view.issues
       .map((issue) => `<li class="flex gap-2"><span class="font-mono shrink-0" aria-hidden="true">${LEVEL_MARK[issue.level] || "•"}</span><span>${esc(describeIssue(issue, t))}</span></li>`)
       .join("");
-    el.innerHTML = `<div class="alert ${ALERT_CLASS[view.level]} alert-soft flex-col items-start gap-1" role="status">
-      <div class="text-body font-semibold">${esc(summaryTitle(view.level, t))}</div>
-      ${issues ? `<ul class="text-body space-y-1">${issues}</ul>` : ""}
+        const application = view.tabs.overview?.find((card) => card.id === "application");
+        const currentVersion = application?.rows.find((item) => item.id === "version")?.value;
+        const updateMessage = currentVersion ? getVersionUpdateCaption(String(currentVersion)) : "";
+      const bannerLevel = view.level; // === "ok" && updateMessage ? "warning" : view.level;
+      const updateItem = updateMessage
+        ? `<li class="flex gap-2"><span class="font-mono shrink-0 text-warning" aria-hidden="true">↑</span><span>${updateMessage}</span></li>`
+        : "";
+        const messages = [issues, updateItem].filter(Boolean).join("");
+        el.innerHTML = `<div class="alert ${ALERT_CLASS[bannerLevel]} alert-soft flex-col items-start gap-1" role="status">
+          <div class="text-body font-semibold">${esc(summaryTitle(bannerLevel, t))}</div>
+          ${messages ? `<ul class="text-body space-y-1">${messages}</ul>` : ""}
     </div>`;
   }
 
@@ -207,7 +215,7 @@ export function createSystemInfoPage({
             const hint = item.hint ? `<div class="text-caption text-muted font-sans">${esc(t(item.hint))}</div>` : "";
             let suffix = item.htmlSuffix || "";
             if (!suffix && card.id === "application" && item.id === "version" && item.value) {
-              suffix = getVersionUpdateSuperscript(String(item.value));
+              suffix = getVersionUpdateCaption(String(item.value));
             }
             return `<div class="grid grid-cols-1 md:grid-cols-[minmax(9rem,0.9fr)_minmax(0,1.3fr)] gap-1 md:gap-4 py-2 border-b border-base-content/10 last:border-b-0">
               <dt class="text-body text-muted">${esc(renderLabel(card, item, t))}</dt>
@@ -349,7 +357,7 @@ export function createSystemInfoPage({
     }
     disposers.push(onLanguageChange(() => render())); // the fix: re-render everything in the new language
     // Re-paint Application version when a newer GitHub release is known
-    checkLatestRelease().then((rel) => { if (rel) render(); });
+    checkLatestRelease({ source: "system" }).then((rel) => { if (rel) render(); });
     render();
     return load();
   }

@@ -67,6 +67,8 @@ export function createConfigService({ endpoints }) {
     getSettings: (signal) => endpoints.getSettings(signal),
     getCheckTypes: (signal) => endpoints.getCheckTypes(signal),
     patchSettings: (ns, body, signal, options) => endpoints.patchSettings(ns, body, signal, options),
+    getUpdatesStatus: (signal) => endpoints.getUpdatesStatus(signal),
+    checkUpdates: (options, signal) => endpoints.checkUpdates(options, signal),
     testDockerHost: (body, signal) => endpoints.testDockerHost(body, signal),
     getProxyUsage: (ids, signal) => endpoints.getProxyUsage(ids, signal),
     applyProxyChanges: (body, signal) => endpoints.applyProxyChanges(body, signal),

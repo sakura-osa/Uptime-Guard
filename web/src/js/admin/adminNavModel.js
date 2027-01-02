@@ -16,7 +16,7 @@ export const DATA_VIEWS = ["overview", "backups", "seed", "policy", "operations"
 
 /** Settings group tab -> cards (data-ops-card) shown in it. */
 export const SETTINGS_GROUP_CARDS = {
-  general: ["ui", "log"],
+  general: ["ui", "update", "log"],
   monitoring: ["checkers", "connection", "scheduler"],
   alerting: ["notification"],
   "time-windows": ["maintenance", "dnd"],

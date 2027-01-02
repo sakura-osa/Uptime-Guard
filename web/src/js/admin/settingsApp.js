@@ -7,8 +7,9 @@
 
 import { SETTINGS_GROUP_CARDS } from "./adminNavModel.js";
 import { bindAdvancedToggle } from "./advancedToggle.js";
+import { checkLatestRelease, getLastUpdateCheckAt, getLastUpdateCheckError, getNextUpdateCheckAt, getUpdatePreferences, refreshUpdateUi, saveUpdatePreferences, refreshUpdateStatus, setUpdateApiBase, applyUpdateStatusSnapshot } from "../utils/footer.js";
 import { TYPE_CRON_WINDOW, TYPE_TIME_WINDOW, canonicalRuleType } from "../utils/scheduleRuleTypes.js";
-import { t, N_ } from "../i18n.js";
+import { t, N_, getLanguage } from "../i18n.js";
 import { describeScheduleError } from "../utils/scheduleErrors.js";
 import { createApiClient } from "../api/client.js";
 import { createEndpoints } from "../api/endpoints.js";
@@ -33,6 +34,8 @@ import {
 } from "../components/StatusBarDensityControl.js";
 
 import { escapeHTML } from "../utils/html.js";
+import { mountCronInput } from "../components/CronInput.js";
+import { fetchWithApiAuth } from "../api/apiAuth.js";
 
 import {
   applyPersistedTheme,
@@ -167,7 +170,7 @@ export function createSettingsApp(options = {}) {
 
     setTimeout(() => node.remove(), 3200);
   }
-  
+
   function showToast_old(msg, type = "info") {
     const box = el("toast-box");
 
@@ -858,6 +861,8 @@ export function createSettingsApp(options = {}) {
 
     form.querySelectorAll("[name]").forEach((input) => {
       const path = input.getAttribute("name");
+      // Local-only controls (e.g. update-check-mode radios) are not server settings paths.
+      if (!path || !path.includes(".")) return;
 
       const val = getByPath(
         settingsTree,
@@ -871,6 +876,9 @@ export function createSettingsApp(options = {}) {
         input.checked = typeof val === "string"
           ? ["1", "true", "yes", "on"].includes(val.trim().toLowerCase())
           : !!val;
+
+      } else if (input.type === "radio") {
+        input.checked = val != null && String(val) === String(input.value);
 
       } else if (valueType === "json") {
         let jsonVal = val;
@@ -925,6 +933,7 @@ export function createSettingsApp(options = {}) {
 
     paintSettingsMetaBar();
     paintTimeWindowSummaries();
+    try { paintUpdateSettingsStatus(); } catch (_) {}
   }
 
   function paintTimeWindowSummaries() {
@@ -1054,6 +1063,12 @@ export function createSettingsApp(options = {}) {
 
       if (input.type === "checkbox") {
         value = input.checked;
+
+      } else if (input.type === "radio") {
+        if (!input.checked) {
+          return;
+        }
+        value = input.value;
 
       } else if (valueType === "json") {
         const text = input.value.trim();
@@ -1215,6 +1230,20 @@ export function createSettingsApp(options = {}) {
     const ns =
       OPS_CARD_NS[name] || "scheduler";
 
+    if (ns === "ui") {
+      const cronMode = document.querySelector('input[name="ui.update_check.mode"]:checked')?.value === "cron";
+      if (cronMode && updateCronMount) {
+        await updateCronMount.flush();
+        if (!updateCronMount.isValid()) {
+          dirtyOpsCards.add(name);
+          toast(
+            el("update-cron-error")?.textContent || t("Invalid Cron expression."),
+            "error",
+          );
+          return;
+        }
+      }
+    }
 
     const body =
       collectNamespaceFromForm(ns);
@@ -1403,6 +1432,7 @@ export function createSettingsApp(options = {}) {
     maintenance: "time_windows",
     dnd: "time_windows",
     ui: "ui",
+    update: "ui",
   };
 
   let opsNavigationFlushHandler = null;
@@ -2320,8 +2350,148 @@ export function createSettingsApp(options = {}) {
   // Event binding
   // ============================================================
 
+  /** Re-paint Updates card status (and control values) after language change. */
+  let paintUpdateSettingsStatus = () => {};
+  let updateCronMount = null;
+
+  function bindUpdateSettings() {
+    const cronInput = el("update-cron");
+    const cronPreset = el("update-cron-preset");
+    const cronRow = el("update-cron-row");
+    const toast = el("update-toast-enabled");
+    const checkButton = el("update-check-now");
+    const status = el("update-check-status");
+    const modeRadios = [...(document.querySelectorAll('input[name="ui.update_check.mode"]') || [])];
+    if (!cronInput || !toast || !checkButton || !modeRadios.length) return;
+
+    const selectedMode = () => modeRadios.find((r) => r.checked)?.value || "cron";
+
+    const syncModeUi = (mode) => {
+      if (cronRow) cronRow.classList.toggle("hidden", mode !== "cron");
+      cronInput.disabled = mode !== "cron";
+      if (cronPreset) cronPreset.disabled = mode !== "cron";
+    };
+
+    updateCronMount = mountCronInput({
+      input: cronInput,
+      preset: cronPreset,
+      previewEl: el("update-cron-preview"),
+      errorEl: el("update-cron-error"),
+      warningEl: el("update-cron-warn"),
+      preview: async (cron, signal) => {
+        const base = String(apiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
+        const res = await fetchWithApiAuth(`${base}/api/v1/config/schedule-rules/preview`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "cron_window",
+            expression: cron,
+            duration_minutes: 1,
+          }),
+          signal,
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = {};
+        }
+        if (data && Object.prototype.hasOwnProperty.call(data, "valid")) return data;
+        if (!res.ok) return { valid: false, errors: [{ code: "cron_syntax_invalid" }], next: [], warnings: [] };
+        return { valid: true, next: Array.isArray(data?.next) ? data.next : [], warnings: [], errors: [] };
+      },
+    });
+
+    const formatWhen = (ms) => {
+      try {
+        return new Date(ms).toLocaleString(getLanguage?.() || undefined);
+      } catch {
+        return new Date(ms).toLocaleString();
+      }
+    };
+
+    const paint = () => {
+      const mode = selectedMode();
+      for (const radio of modeRadios) radio.disabled = false;
+      syncModeUi(mode);
+      const checkedAt = getLastUpdateCheckAt();
+      const last = checkedAt
+        ? t("Last attempted: {{time}}", { time: formatWhen(checkedAt) })
+        : t("No release check attempted yet");
+      const error = getLastUpdateCheckError();
+      const nextAt = getNextUpdateCheckAt();
+      let next;
+      if (mode === "system") next = t("Next check: when System Information is opened");
+      else if (nextAt) next = t("Next scheduled check: {{time}}", { time: formatWhen(nextAt) });
+      else next = t("Next scheduled check: not scheduled");
+      const failed = error ? t("Last check failed: {{error}}", { error }) : "";
+      status.textContent = failed
+        ? t("{{last}} · {{failed}} · {{next}}", { last, failed, next })
+        : t("{{last}} · {{next}}", { last, next });
+    };
+    paintUpdateSettingsStatus = paint;
+
+    for (const radio of modeRadios) {
+      radio.addEventListener("change", () => {
+        syncModeUi(selectedMode());
+      });
+    }
+    checkButton.addEventListener("click", async () => {
+      checkButton.disabled = true;
+      status.textContent = t("Checking for updates…");
+      try {
+        // Prefer the Settings API client (correct api_base_url + auth), not a bare footer fetch.
+        if (service?.checkUpdates) {
+          const raw = await service.checkUpdates({ force: true, source: "manual" });
+          applyUpdateStatusSnapshot?.(raw, { notify: true, ignoreReminder: true });
+          refreshUpdateUi();
+          const errMsg = raw?.state?.last_error || "";
+          const checkedAt = raw?.state?.last_attempt_at || 0;
+          status.textContent = errMsg
+            ? t("Update check failed: {{error}}", { error: errMsg })
+            : (checkedAt
+              ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) })
+              : t("Unable to check for updates"));
+        } else {
+          await checkLatestRelease({ force: true, source: "manual" });
+          refreshUpdateUi();
+          const checkedAt = getLastUpdateCheckAt();
+          const error = getLastUpdateCheckError();
+          status.textContent = error
+            ? t("Update check failed: {{error}}", { error })
+            : (checkedAt ? t("Last checked: {{time}}", { time: formatWhen(checkedAt) }) : t("Unable to check for updates"));
+        }
+      } catch (err) {
+        status.textContent = t("Update check failed: {{error}}", { error: err?.message || String(err) });
+      } finally {
+        checkButton.disabled = false;
+        paint();
+      }
+    });
+
+    // After settings form fill, re-sync mode UI and status from server snapshot.
+    paint();
+    void (async () => {
+      try {
+        setUpdateApiBase(apiBase);
+        if (service?.getUpdatesStatus) {
+          const raw = await service.getUpdatesStatus();
+          applyUpdateStatusSnapshot?.(raw);
+          if (raw?.policy?.cron) {
+            await updateCronMount?.setValue(raw.policy.cron);
+          }
+        } else {
+          await refreshUpdateStatus?.();
+        }
+      } catch (_) { /* offline / older backend */ }
+      paint();
+    })();
+  }
+
+
   function bind() {
     bindListEditors();
+    bindUpdateSettings();
     bindThemeSelectPreview();
     bindOpsNavigationFlush();
 
@@ -2378,6 +2548,12 @@ const form =
             return;
           }
 
+          // Browser-local update prefs are not server settings — do not mark ops cards dirty.
+          const path = field.getAttribute("name") || "";
+          if (!path.includes(".")) {
+            return;
+          }
+
           const card =
             field.closest(
               "[data-ops-card]",
@@ -2409,6 +2585,12 @@ const form =
 
 
           if (!field) {
+            return;
+          }
+
+          // Browser-local update prefs (no server path) — handled by bindUpdateSettings only.
+          const fieldName = field.getAttribute("name") || "";
+          if (!fieldName.includes(".")) {
             return;
           }
 
@@ -3299,6 +3481,8 @@ const form =
         config.api_base_url,
       );
     }
+    // Keep update-check fetches on the API host (never the static web origin).
+    setUpdateApiBase(config.api_base_url || apiBase);
 
 
     bind();
@@ -3312,6 +3496,7 @@ await reloadAll();
     try { paintTimeWindowSummaries(); } catch (_) { }
     try { paintSettingsStaticNotes(); } catch (_) { }
     try { statusBarDensityControl?.refreshI18nLabels?.(); } catch (_) { }
+    try { paintUpdateSettingsStatus(); } catch (_) { }
   });
   // Initial pass for notes that use data-i18n-note
   try { paintSettingsStaticNotes(); } catch (_) { }
