@@ -1851,6 +1851,7 @@
   "Last attempted: {{time}}": "前回の試行：{{time}}",
   "No release check attempted yet": "リリース確認はまだ実行されていません",
   "Next scheduled check: {{time}}": "次回の予定確認：{{time}}",
+  "Skipped version: {{version}}": "スキップしたバージョン：{{version}}",
   "Last check failed: {{error}}": "前回の確認に失敗：{{error}}",
   "Update check failed: {{error}}": "更新確認に失敗：{{error}}",
   "Update interval unit": "更新間隔の単位",

@@ -10,6 +10,7 @@ import {
   applyFooterVersion,
   applyUpdateStatusSnapshot,
   checkLatestRelease,
+  getSkippedUpdateVersion,
   setUpdateApiBase,
 } from "../src/js/utils/footer.js";
 
@@ -82,6 +83,27 @@ test("toast closes and stays suppressed for the same fetched release until it is
   assert.equal(localStorage.getItem(UPDATE_TOAST_SHOWN_KEY), "v2.0.0:2000");
 });
 
+test("skipping a release records its version and emits a status refresh event", async () => {
+  localStorage.clear();
+  document.getElementById("ug-update-toast")?.remove();
+  await showUpdate(3000);
+  let dismissedEventSeen = false;
+  const onDismissed = () => {
+    dismissedEventSeen = true;
+  };
+  window.addEventListener("ug:update-toast-dismissed", onDismissed);
+
+  document.querySelector('[data-update-action="skip"]').click();
+
+  window.removeEventListener("ug:update-toast-dismissed", onDismissed);
+  assert.equal(getSkippedUpdateVersion(), "v2.0.0");
+  assert.equal(dismissedEventSeen, true);
+
+  apiStatus = makeStatus(4000);
+  await checkLatestRelease({ force: true, source: "manual" });
+  assert.equal(document.getElementById("ug-update-toast"), null, "manual checks continue respecting skipped versions");
+});
+
 test("manual update checks show the toast when a release is detected", async () => {
   localStorage.clear();
   document.getElementById("ug-update-toast")?.remove();
@@ -105,7 +127,7 @@ test("manual update checks show the toast when a release is detected", async () 
   assert.ok(document.getElementById("ug-update-toast"), "service-backed manual checks notify too");
 });
 
-test("manual update checks ignore and clear an active remind-later window", async () => {
+test("manual update checks ignore an active remind-later window without clearing it", async () => {
   localStorage.clear();
   document.getElementById("ug-update-toast")?.remove();
   await showUpdate(7000);
@@ -122,7 +144,32 @@ test("manual update checks ignore and clear an active remind-later window", asyn
   await checkLatestRelease({ force: true, source: "manual" });
 
   assert.ok(document.getElementById("ug-update-toast"), "Check now bypasses remind-later");
-  assert.equal(localStorage.getItem(UPDATE_REMIND_AFTER_KEY), "");
+  assert.deepEqual(JSON.parse(localStorage.getItem(UPDATE_REMIND_AFTER_KEY)), {
+    tag: "v2.0.0",
+    hours: 6,
+    until,
+  });
+});
+
+test("manual status snapshots ignore but preserve the remind-later window", async () => {
+  localStorage.clear();
+  document.getElementById("ug-update-toast")?.remove();
+  applyFooterVersion({ version: "1.0.0" }, document);
+  const until = Date.now() + 6 * 60 * 60 * 1000;
+  localStorage.setItem(
+    UPDATE_REMIND_AFTER_KEY,
+    JSON.stringify({ tag: "v2.0.0", hours: 6, until }),
+  );
+  const status = makeStatus(9000);
+
+  applyUpdateStatusSnapshot(status, { notify: true, ignoreReminder: true });
+
+  assert.ok(document.getElementById("ug-update-toast"), "manual Check now shows despite remind-later");
+  assert.deepEqual(JSON.parse(localStorage.getItem(UPDATE_REMIND_AFTER_KEY)), {
+    tag: "v2.0.0",
+    hours: 6,
+    until,
+  });
 });
 
 test("reminders offer 6, 12, 24 and custom positive integer hours, persisted per version", async () => {

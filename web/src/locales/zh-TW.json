@@ -1851,6 +1851,7 @@
   "Last attempted: {{time}}": "上次嘗試：{{time}}",
   "No release check attempted yet": "尚未嘗試檢查版本",
   "Next scheduled check: {{time}}": "下次排程檢查：{{time}}",
+  "Skipped version: {{version}}": "已略過版本：{{version}}",
   "Last check failed: {{error}}": "上次檢查失敗：{{error}}",
   "Update check failed: {{error}}": "更新檢查失敗：{{error}}",
   "Update interval unit": "更新間隔單位",
